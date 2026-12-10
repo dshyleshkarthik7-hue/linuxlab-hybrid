@@ -212,6 +212,27 @@
   to = "/commands/tail.html"
   status = 301
 
+# Canonical URL consolidation for command lessons and static landing pages.
+[[redirects]]
+  from = "/commands/:slug/"
+  to = "/commands/:slug.html"
+  status = 301
+
+[[redirects]]
+  from = "/commands/:slug"
+  to = "/commands/:slug.html"
+  status = 301
+
+[[redirects]]
+  from = "/simulator"
+  to = "/simulator/"
+  status = 301
+
+[[redirects]]
+  from = "/linux-careers"
+  to = "/linux-careers/"
+  status = 301
+
 # Runtime emulator assets are fetched only when a VM is started. Keep browser
 # caches revalidating mutable root filenames while allowing Netlify's edge cache
 # to serve them efficiently. SHA-256 checks protect the BIOS binaries in runtime.

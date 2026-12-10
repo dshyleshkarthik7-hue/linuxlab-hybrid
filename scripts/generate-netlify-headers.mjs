@@ -61,7 +61,7 @@ const policy = (html, kind) => {
   const scriptSrc = ["'self'", ...(kind === 'vm' ? ["'wasm-unsafe-eval'"] : []), ...inlineScriptHashes(html), 'https://netlify-rum.netlify.app', scriptHost].filter(Boolean).join(' ');
   if (kind === 'login') return "default-src 'self'; script-src " + scriptSrc + " https://identity.netlify.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://identity.netlify.com; img-src 'self' data: https://identity.netlify.com; frame-src 'self' https://identity.netlify.com; font-src 'self' data:; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; report-uri /api/csp-report; report-to csp-endpoint";
   if (kind === 'beginner') return "default-src 'self'; script-src " + scriptSrc + " https://identity.netlify.com; style-src 'self'; connect-src " + connectSrc + " https://identity.netlify.com; img-src 'self' data: https://identity.netlify.com; font-src 'self' data:; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; report-uri /api/csp-report; report-to csp-endpoint";
-  const styles = kind === 'vm' || kind === 'home' ? "'self' 'unsafe-inline'" : "'self'";
+  const styles = kind === 'vm' || kind === 'home' || kind === 'simulator' ? "'self' 'unsafe-inline'" : "'self'";
   return "default-src 'self'; script-src " + scriptSrc + "; style-src " + styles + "; connect-src " + connectSrc + "; img-src 'self' data:; font-src 'self' data:; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; report-uri /api/csp-report; report-to csp-endpoint";
 };
 
@@ -78,32 +78,71 @@ for (let i = 0; i < htmlEntries.length; i += READ_BATCH) {
   const pairs = await Promise.all(batch.map(async ({ absolute }) => [absolute, await readFile(absolute, 'utf8')]));
   for (const [absolute, html] of pairs) htmlCacheMap.set(absolute, html);
 }
+const routeHeaders = new Map();
+const commandRoutes = [];
+const commandPolicies = new Set();
+
+function addRoute(route, block) {
+  const existing = routeHeaders.get(route);
+  if (existing !== undefined && existing !== block) {
+    throw new Error('Conflicting generated CSP rules for ' + route);
+  }
+  routeHeaders.set(route, block);
+}
+
+for (const { relative, absolute } of htmlEntries) {
+  const html = htmlCacheMap.get(absolute);
+  const normalized = relative.replace(/\\/g, '/');
+  const kind = /(^|\/)login\//.test(normalized) ? 'login'
+    : /(^|\/)(beginner|certificate|tutor)\//.test(normalized) ? 'beginner'
+    : normalized === 'simulator.html' ? 'simulator'
+    : /(^|\/)(real-linux|developer-alpine)\//.test(normalized) || /(^|\/)(index-v86|linux4)\.html$/.test(normalized) ? 'vm'
+    : normalized === 'index.html' ? 'home'
+    : 'common';
+  const block = indent('Content-Security-Policy: ' + policy(html, kind) + '\n' + htmlCache);
+
+  if (normalized.startsWith('commands/')) {
+    commandRoutes.push(['/' + normalized, block]);
+    commandPolicies.add(block);
+    continue;
+  }
+
+  addRoute('/' + normalized, block);
+  if (normalized === 'index.html') {
+    addRoute('/', block);
+  } else if (normalized.endsWith('/index.html')) {
+    const directory = normalized.slice(0, -'/index.html'.length);
+    addRoute('/' + directory + '/', block);
+    addRoute('/' + directory, block);
+  }
+
+  if (normalized === 'index-v86.html') {
+    addRoute('/real-linux/', block);
+    addRoute('/real-linux', block);
+  } else if (normalized === 'commands-entry.html') {
+    addRoute('/commands/', block);
+    addRoute('/commands', block);
+  } else if (normalized === 'simulator.html') {
+    addRoute('/simulator/', block);
+    addRoute('/simulator', block);
+  } else if (normalized === 'linux-careers.html') {
+    addRoute('/linux-careers/', block);
+    addRoute('/linux-careers', block);
+  }
+}
+
+// Use one commands wildcard only when every command page has exactly the same CSP.
+if (commandPolicies.size === 1) {
+  addRoute('/commands/*', commandPolicies.values().next().value);
+} else {
+  for (const [route, block] of commandRoutes) addRoute(route, block);
+}
+
 const headers = [
   '/*',
   indent(security + '\nReporting-Endpoints: csp-endpoint="/api/csp-report"'),
   '',
-  ...htmlEntries.flatMap(({ relative, absolute }) => {
-    const html = htmlCacheMap.get(absolute);
-    const normalized = relative.replace(/\\/g, '/');
-    const kind = /(^|\/)login\//.test(normalized) ? 'login'
-      : /(^|\/)beginner\//.test(normalized) ? 'beginner'
-      : /(^|\/)(real-linux|developer-alpine)\//.test(normalized) || /(^|\/)(index-v86|linux4)\.html$/.test(normalized) ? 'vm'
-      : normalized === 'index.html' ? 'home'
-      : 'common';
-    const block = indent('Content-Security-Policy: ' + policy(html, kind) + '\n' + htmlCache);
-    const aliases = normalized === 'login/index.html' ? ['/login/', '/login']
-      : normalized === 'beginner/index.html' ? ['/beginner/', '/beginner']
-      : normalized === 'developer-alpine/index.html' ? ['/developer-alpine/', '/developer-alpine']
-      : normalized === 'index-v86.html' ? ['/real-linux/', '/real-linux']
-      : normalized === 'learn/index.html' ? ['/learn/', '/learn', '/tutorials/', '/tutorials']
-      : normalized === 'progress/index.html' ? ['/progress/', '/progress']
-      : normalized === 'commands-entry.html' ? ['/commands/', '/commands']
-      : normalized === 'certificate/index.html' ? ['/certificate/', '/certificate']
-      : normalized === 'verify/index.html' ? ['/verify/', '/verify']
-      : [];
-    return [['/' + normalized, block], ...aliases.map((alias) => [alias, block])]
-      .flatMap(([route, headers]) => [route, headers, '']);
-  }),
+  ...[...routeHeaders.entries()].flatMap(([route, block]) => [route, block, '']),
   '/*.css', '  ' + assetCache, '',
   '/*.js', '  ' + assetCache, '',
   '/*.svg', '  ' + assetCache, '',

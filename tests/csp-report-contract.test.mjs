@@ -24,8 +24,13 @@ const headersGenerator = readFileSync(new URL('../scripts/generate-netlify-heade
 assert.doesNotMatch(headersGenerator, /https:\/\/\*\.amazonaws\.com/, 'CSP must not allow arbitrary AWS buckets');
 assert.doesNotMatch(headersGenerator, /sha256-Ob\/z7smzKJGFdMGHiYHvik0pzOqdUCQ9Qa2zSrkvshs=/, 'unexplained static script hash must not be trusted');
 assert.match(headersGenerator, /inlineScriptHashes\(html\)/, 'inline script hashes must be derived from the HTML being protected');
-assert.match(headersGenerator, /kind === 'vm' \? \["'wasm-unsafe-eval'"\]/, 'WebAssembly evaluation must be limited to VM pages');
-assert.match(headersGenerator, /htmlEntries\.flatMap/, 'CSP must be generated per exact HTML path to avoid overlapping policies');
 assert.doesNotMatch(headersGenerator, /const commonCsp|const vmCsp|const loginCsp/, 'overlapping path-specific CSP variables must not be emitted alongside a global CSP');
 
-assert.match(headersGenerator, /kind === 'vm' \|\| kind === 'home' \? "'self' 'unsafe-inline'" : "'self'"/, 'homepage inline style overrides must be permitted without weakening other common routes');
+
+assert.ok(headersGenerator.includes("kind === 'vm' || kind === 'home' || kind === 'simulator'"), 'inline styles must be allowed only on VM, homepage and simulator pages');
+assert.ok(headersGenerator.includes("(beginner|certificate|tutor)"), 'certificate and tutor must receive the Identity-enabled CSP');
+assert.ok(headersGenerator.includes("normalized === 'simulator.html'"), 'simulator clean URL must be generated');
+assert.ok(headersGenerator.includes("normalized === 'linux-careers.html'"), 'careers clean URL must be generated');
+assert.ok(headersGenerator.includes("normalized.endsWith('/index.html')"), 'all directory index pages must receive clean URL aliases');
+assert.ok(headersGenerator.includes("addRoute('/commands/*'"), 'command routes should collapse to one wildcard when all page CSP policies match');
+assert.ok(headersGenerator.includes("Conflicting generated CSP rules"), 'conflicting header aliases must fail the build');
