@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
 const pkg=JSON.parse(await readFile('package.json','utf8'));
 const lock=JSON.parse(await readFile('package-lock.json','utf8'));
-if(pkg.dependencies?.mongodb!=='6.20.0') throw new Error('mongodb must be exact-pinned');
-if(lock.packages?.['']?.dependencies?.mongodb!=='6.20.0') throw new Error('lockfile mongodb pin mismatch');
+if(pkg.dependencies?.mongodb!=='7.10.0') throw new Error('mongodb must be exact-pinned to the patched 7.x release');
+if(lock.packages?.['']?.dependencies?.mongodb!=='7.10.0') throw new Error('lockfile mongodb pin mismatch');
 const vite=await readFile('vite.config.ts','utf8');
 for(const required of ["target: 'es2022'","cssMinify: 'esbuild'","chunkSizeWarningLimit: 500"]) if(!vite.includes(required)) throw new Error('missing Vite production budget: '+required);
 const ts=JSON.parse(await readFile('tsconfig.json','utf8')); if(ts.compilerOptions.skipLibCheck!==false) throw new Error('skipLibCheck must remain disabled');

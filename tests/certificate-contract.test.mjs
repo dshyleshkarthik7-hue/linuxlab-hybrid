@@ -23,7 +23,7 @@ assert.match(certificate, /const bank = \[\.\.\.COMMON_BANK, \.\.\.FUNDAMENTAL_B
 assert.doesNotMatch(certificate, /COMMAND_RECORDS|cmd-\$\{index\}-purpose|cmd-\$\{index\}-category|cmd-\$\{index\}-example/, 'catalog-trivia generation must not be used in the certificate exam');
 assert.match(certificate, /Curated exam question has invalid answer choices/, 'verified exam must reject duplicate answer choices');
 assert.match(certificate, /question\.c\.length !== 4 \|\| new Set\(question\.c\)\.size !== 4/, 'verified exam must reject duplicate answer choices');
-assert.match(certificate, /EXAM_VERSION = 'linux-foundations-2\.3'/, 'exam version must change when question generation changes');
+assert.match(certificate, /EXAM_VERSION = 'linux-foundations-2\.4'/, 'exam version must change when question generation changes');
 assert.match(certificate, /bank\.length < MIN_QUESTION_BANK_SIZE/);
 assert.match(certificate, /const selected = shuffle\(bank\)/, 'exam question selection should be randomized for every attempt');
 assert.match(certificate, /Curated exam question leaks its answer in the question text/, 'exam generation must reject answer leaks');
@@ -95,3 +95,8 @@ assert.match(certificate, /const RELEASE_LOCK_SCRIPT = /, 'submission lock relea
 assert.match(certificate, /const lockToken = crypto\.randomUUID\(\)/, 'each certificate submission must own a unique lock token');
 assert.match(certificate, /redis\(\['EVAL', RELEASE_LOCK_SCRIPT, '1', lock, lockToken\]\)/, 'submission cleanup must not delete a newer request lock');
 assert.doesNotMatch(certificate, /redis\(\['DEL', lock\]\)/, 'unconditional lock deletion can release a lock acquired by another request');
+
+assert.ok(certificate.includes("EXAM_VERSION = 'linux-foundations-2.4'"), 'exam version must reflect unique question selection');
+assert.ok(certificate.includes("question.id.replace(/-(concept|scenario)$/, '')"), 'concept and scenario versions of the same fact must share one group');
+assert.ok(certificate.includes('usedQuestionGroups'), 'exam selection must not repeat question groups in one attempt');
+assert.ok(certificate.includes('selected.length < QUESTION_COUNT'), 'exam must fail closed if it cannot select enough unique questions');

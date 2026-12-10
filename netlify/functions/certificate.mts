@@ -20,7 +20,7 @@ async function certificatesCollection() {
   return collection;
 }
 
-const EXAM_VERSION = 'linux-foundations-2.3';
+const EXAM_VERSION = 'linux-foundations-2.4';
 const QUESTION_COUNT = 30;
 const MIN_QUESTION_BANK_SIZE = 100;
 const PASS_PERCENT = 80;
@@ -263,9 +263,19 @@ async function start(user: User, request: Request) {
 
   const bank = getQuestionBank();
   if (bank.length < MIN_QUESTION_BANK_SIZE) return json({ error: 'The verified exam question bank is not sufficiently large.' }, 503);
+  const usedQuestionGroups = new Set<string>();
   const selected = shuffle(bank)
+    .filter((question) => {
+      const groupId = question.id.replace(/-(concept|scenario)$/, '');
+      if (usedQuestionGroups.has(groupId)) return false;
+      usedQuestionGroups.add(groupId);
+      return true;
+    })
     .slice(0, QUESTION_COUNT)
     .map((question) => ({ ...question, c: shuffle(question.c) }));
+  if (selected.length < QUESTION_COUNT) {
+    return json({ error: 'The verified exam question bank does not contain enough distinct questions.' }, 503);
+  }
   const id = crypto.randomUUID();
   const attempt: Attempt = {
     userId: String(user.id),

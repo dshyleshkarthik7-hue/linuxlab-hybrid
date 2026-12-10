@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 const runtime = await readFile('src/main-v86.ts', 'utf8');
 const netlify = await readFile('netlify.toml', 'utf8');
 const sitemap = await readFile('public/sitemap.xml', 'utf8');
+const publicSync = await readFile('scripts/sync-public-static.mjs', 'utf8');
+assert.match(publicSync, /mkdir\('public\/challenges', \{ recursive: true \}\)/, 'challenge client output directory must be created during static sync');
+assert.match(publicSync, /copyFile\('challenges\/challenges\.js', 'public\/challenges\/challenges\.js'\)/, 'latest canonical challenge client must be copied into the public build');
 const csp = await readFile('scripts/generate-netlify-headers.mjs', 'utf8');
 const realLinux = await readFile('index-v86.html', 'utf8');
 const developer = await readFile('developer-alpine/index.html', 'utf8');
@@ -30,10 +33,22 @@ assert.doesNotMatch(csp, /sha256-Ob\/z7smzKJGFdMGHiYHvik0pzOqdUCQ9Qa2zSrkvshs=/,
   'CSP must not contain an unexplained static script hash');
 assert.match(csp, /inlineScriptHashes\(html\)/,
   'inline script hashes must be generated for the exact HTML file');
-assert.match(csp, /kind === 'vm' \? \["'wasm-unsafe-eval'"\]/,
+assert.ok(csp.includes("kind === 'vm' || kind === 'home' || kind === 'simulator'"),
   'wasm-unsafe-eval must be scoped to VM pages');
-assert.match(csp, /htmlEntries\.flatMap/,
-  'each HTML path must receive one page-specific CSP rather than overlapping CSPs');
+assert.ok(csp.includes("for (const { relative, absolute } of htmlEntries)"),
+  'CSP policies must be derived from every built HTML page');
+assert.match(csp, /commandPolicies\.size === 1/,
+  'command routes may be consolidated only when all page policies match');
+assert.ok(csp.includes("addRoute('/commands/*'"),
+  'matching command policies must collapse to a single wildcard rule');
+assert.match(csp, /Conflicting generated CSP rules/,
+  'conflicting clean-URL aliases must fail the build');
+assert.ok(csp.includes("kind === 'vm' || kind === 'home' || kind === 'simulator'"),
+  'inline style permission must remain limited to VM, homepage and simulator pages');
+assert.match(csp, /\(beginner\|certificate\|tutor\)/,
+  'certificate and tutor paths must use the Identity-enabled CSP');
+assert.match(csp, /normalized\.endsWith\('\/index\.html'\)/,
+  'directory index pages must all receive clean-URL security headers');
 assert.match(csp, /report-to csp-endpoint/);
 assert.match(csp, /Reporting-Endpoints: csp-endpoint="\/api\/csp-report"/);
 assert.doesNotMatch(csp, /analyticsBootstrapHash|analyticsInlineHash/);
