@@ -152,7 +152,7 @@ async function authenticatedUser(request: Request): Promise<IdentityUser | null>
     if (authorization?.match(/^Bearer\s+\S+$/i)) authHeaders.authorization = authorization;
     else if (cookie) authHeaders.cookie = cookie;
     else return null;
-    const response = await fetch(identityUrl, { method: 'GET', headers: authHeaders, cache: 'no-store' });
+    const response = await fetch(identityUrl, { method: 'GET', headers: authHeaders, cache: 'no-store', signal: AbortSignal.timeout(5000) });
     if (!response.ok) return null;
     const user = await response.json() as unknown;
     if (typeof user !== 'object' || user === null) return null;
