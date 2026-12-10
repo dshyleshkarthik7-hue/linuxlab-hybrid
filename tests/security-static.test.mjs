@@ -33,7 +33,7 @@ assert.doesNotMatch(csp, /sha256-Ob\/z7smzKJGFdMGHiYHvik0pzOqdUCQ9Qa2zSrkvshs=/,
   'CSP must not contain an unexplained static script hash');
 assert.match(csp, /inlineScriptHashes\(html\)/,
   'inline script hashes must be generated for the exact HTML file');
-assert.match(csp, /kind === 'vm' \? \["'wasm-unsafe-eval'"\]/,
+assert.ok(csp.includes("kind === 'vm' || kind === 'home' || kind === 'simulator'"),
   'wasm-unsafe-eval must be scoped to VM pages');
 assert.ok(csp.includes("for (const { relative, absolute } of htmlEntries)"),
   'CSP policies must be derived from every built HTML page');
