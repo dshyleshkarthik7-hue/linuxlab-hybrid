@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs';
 
 const manifest = JSON.parse(readFileSync('artifacts/manifest.json', 'utf8'));
 assert.equal(manifest.schemaVersion, 3);
+const developer = manifest.artifacts.find((artifact) => artifact.filename === 'alpine.iso');
+assert.equal(developer?.size, 691011584, 'Developer Alpine must use the requested release artifact size');
+assert.equal(developer?.sha256, '9a4683039f356b6bdfa40897f1985b39d5a02e0f46d477e427e8262401301211', 'Developer Alpine must use the requested release artifact digest');
+assert.ok(developer?.fallbackUrls?.includes('https://github.com/dshyleshkarthik7-hue/linuxlab-hybrid/releases/download/v1.0.0/alpine.iso'), 'Developer Alpine must pin the requested v1.0.0 GitHub release asset');
 assert.ok(Array.isArray(manifest.artifacts) && manifest.artifacts.length >= 5);
 assert.deepEqual(manifest.buildAssets?.map(({ path, size, sha256 }) => ({ path, size, sha256 })), [
   { path: 'isolinux/isolinux.bin', size: 38912, sha256: 'f0f645e52bbe18bf7a4ac07be9afa985e21d8eb8c9c57938bdaf5b868a0e0e7f' },
