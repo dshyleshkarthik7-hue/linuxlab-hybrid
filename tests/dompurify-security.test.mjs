@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 
 const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
 const lock = JSON.parse(await readFile(new URL("../package-lock.json", import.meta.url), "utf8"));
-const patchedVersion = "3.4.17";
+const patchedVersion = "3.5.1";
 const versionAtLeast = (version, minimum) => {
   const parse = (value) => value.split(".").map((part) => Number(part));
   const a = parse(version), b = parse(minimum);
