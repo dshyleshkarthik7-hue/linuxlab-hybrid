@@ -35,15 +35,15 @@ assert.match(csp, /inlineScriptHashes\(html\)/,
   'inline script hashes must be generated for the exact HTML file');
 assert.match(csp, /kind === 'vm' \? \["'wasm-unsafe-eval'"\]/,
   'wasm-unsafe-eval must be scoped to VM pages');
-assert.match(csp, /for \\(const \\{ relative, absolute \\} of htmlEntries\\)/,
+assert.ok(csp.includes("for (const { relative, absolute } of htmlEntries)"),
   'CSP policies must be derived from every built HTML page');
 assert.match(csp, /commandPolicies\.size === 1/,
   'command routes may be consolidated only when all page policies match');
-assert.match(csp, /addRoute\\('\/commands\/\\*'/,
+assert.ok(csp.includes("addRoute('/commands/*'"),
   'matching command policies must collapse to a single wildcard rule');
 assert.match(csp, /Conflicting generated CSP rules/,
   'conflicting clean-URL aliases must fail the build');
-assert.match(csp, /kind === 'vm' \\|\\| kind === 'home' \\|\\| kind === 'simulator'/,
+assert.ok(csp.includes("kind === 'vm' || kind === 'home' || kind === 'simulator'"),
   'inline style permission must remain limited to VM, homepage and simulator pages');
 assert.match(csp, /\(beginner\|certificate\|tutor\)/,
   'certificate and tutor paths must use the Identity-enabled CSP');
