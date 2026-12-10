@@ -194,11 +194,16 @@ export class InBrowserLinuxEngine {
         const format = args[0] || '';
         const values = args.slice(1);
         let valueIndex = 0;
-        const decoded = format.replace(/\\\\n/g, '\\n').replace(/\\\\t/g, '\\t').replace(/\\\\r/g, '\\r');
-        return decoded.replace(/%([-+0 ]?)(\\d{1,4})?(?:\\.(\\d{1,4}))?([sdifxXc%])/g, (_match, flag: string, widthRaw: string, precisionRaw: string, kind: string) => {
+        const decoded = format.replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\r/g, '\r').replace(/\\\\/g, '\\');
+        return decoded.replace(/%([-+0 ]?)(\d{1,4})?(?:\.(\d{1,4}))?([sdifxXc%])/g, (_match, flag: string, widthRaw: string, precisionRaw: string, kind: string) => {
           if (kind === '%') return '%';
           const value = values[valueIndex++] ?? '';
-          let rendered = kind === 's' ? String(value) : kind === 'f' ? Number(value || 0).toFixed(precisionRaw ? Number(precisionRaw) : 6) : kind === 'x' ? Math.trunc(Number(value || 0)).toString(16) : kind === 'X' ? Math.trunc(Number(value || 0)).toString(16).toUpperCase() : kind === 'c' ? (String(value).length === 1 ? String(value) : String.fromCharCode(Number(value || 0))) : String(Math.trunc(Number(value || 0)));
+          let rendered = kind === 's' ? String(value)
+            : kind === 'f' ? Number(value || 0).toFixed(precisionRaw ? Number(precisionRaw) : 6)
+            : kind === 'x' ? Math.trunc(Number(value || 0)).toString(16)
+            : kind === 'X' ? Math.trunc(Number(value || 0)).toString(16).toUpperCase()
+            : kind === 'c' ? (String(value).length === 1 ? String(value) : String.fromCharCode(Number(value || 0)))
+            : String(Math.trunc(Number(value || 0)));
           const width = Number(widthRaw || 0);
           if (width > rendered.length) rendered = flag === '0' ? rendered.padStart(width, '0') : rendered.padStart(width, ' ');
           return rendered;
@@ -218,15 +223,45 @@ export class InBrowserLinuxEngine {
         const flags = args.filter(a => a.startsWith('-')).join('');
         const long = flags.includes('l');
         const all = flags.includes('a');
-        const hasGlob = target.includes('*') || target.includes('?');
+        const wildcard = target.includes('*') || target.includes('?');
         let entries: VirtualNode[];
-        if (hasGlob) {
+        if (wildcard) {
           const slash = target.lastIndexOf('/');
           const parentPath = slash >= 0 ? (target.slice(0, slash) || '/') : '.';
           const pattern = target.slice(slash + 1);
           const parent = this.resolvePath(parentPath).node;
           if (!parent || parent.type !== 'dir') return 'ls: cannot access ' + target + ': No such file or directory';
-          const escaped = [...pattern].map(ch => ['.', '+', '^', '
+          const matches = (name: string): boolean => {
+            let nameIndex = 0, patternIndex = 0, lastStar = -1, lastStarMatch = 0;
+            while (nameIndex < name.length) {
+              if (pattern[patternIndex] === '?' || pattern[patternIndex] === name[nameIndex]) {
+                nameIndex++; patternIndex++;
+              } else if (pattern[patternIndex] === '*') {
+                lastStar = patternIndex++; lastStarMatch = nameIndex;
+              } else if (lastStar >= 0) {
+                patternIndex = lastStar + 1; nameIndex = ++lastStarMatch;
+              } else return false;
+            }
+            while (pattern[patternIndex] === '*') patternIndex++;
+            return patternIndex === pattern.length;
+          };
+          entries = Array.from(parent.children?.values() || [])
+            .filter(child => (all || !child.name.startsWith('.')) && matches(child.name))
+            .sort((a, b) => a.name.localeCompare(b.name));
+          if (!entries.length) return 'ls: cannot access ' + target + ': No such file or directory';
+        } else {
+          const node = this.resolvePath(target).node;
+          if (!node) return 'ls: cannot access ' + target + ': No such file or directory';
+          if (node.type === 'file') return long
+            ? (node.permissions || '-rw-r--r--') + ' 1 root root ' + (node.content || '').length + ' ' + node.name
+            : node.name;
+          entries = Array.from(node.children?.values() || [])
+            .filter(child => all || !child.name.startsWith('.'))
+            .sort((a, b) => a.name.localeCompare(b.name));
+        }
+        if (!long) return entries.map(child => child.type === 'dir' ? '\x1b[1;34m' + child.name + '\x1b[0m' : child.name).join('  ');
+        return entries.map(child => (child.permissions || (child.type === 'dir' ? 'drwxr-xr-x' : '-rw-r--r--')) + ' 1 root root ' + (child.content || '').length + ' ' + child.name).join('\n');
+      }
       case 'cd': { const dest=args[0]||'/root'; if(dest==='~'){this.cwdPath=['root'];return '';} const {node}=this.resolvePath(dest); if(!node)return `bash: cd: ${dest}: No such file or directory`; if(node.type!=='dir')return `bash: cd: ${dest}: Not a directory`; const isAbs=dest.startsWith('/'); const parts=isAbs?dest.split('/').filter(Boolean):[...this.cwdPath,...dest.split('/').filter(Boolean)]; const clean:string[]=[]; for(const p of parts){if(p==='..')clean.pop();else if(p!=='.')clean.push(p);} this.cwdPath=clean; return ''; }
       case 'mkdir': { const parents=args.includes('-p')||args.includes('--parents'); const paths=args.filter(a=>!a.startsWith('-')); if(!paths.length)return 'mkdir: missing operand'; for(const path of paths){const parts=path.split('/').filter(Boolean);let current=path.startsWith('/')?'/':'';for(const [i,part] of parts.entries()){current=(current==='/'?'/':current?current+'/':'')+part;const {node,parent,name}=this.resolvePath(current);if(node){if(i===parts.length-1&&!parents)return `mkdir: cannot create directory '${path}': File exists`;if(node.type!=='dir')return `mkdir: cannot create directory '${path}': Not a directory`;continue;}if(!parent?.children)return `mkdir: cannot create directory '${path}': No such file or directory`;parent.children.set(name,{name,type:'dir',permissions:'drwxr-xr-x',children:new Map(),parent});}}return ''; }
       case 'touch': { const files=args.filter(a=>!a.startsWith('-')); if(!files.length)return 'touch: missing file operand'; for(const file of files){const existing=this.resolvePath(file).node;if(!existing&&!this.writeFile(file,''))return `touch: cannot touch '${file}': No such file or directory`;if(existing?.type==='dir')return `touch: cannot touch '${file}': Is a directory`;}return ''; }

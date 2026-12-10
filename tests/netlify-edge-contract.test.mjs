@@ -27,11 +27,11 @@ const linux4Entry = await readFile(new URL('../src/main-linux4.ts', import.meta.
 const v86Entry = await readFile(new URL('../src/main-v86.ts', import.meta.url), 'utf8');
 const firmwareBuild = await readFile(new URL('../scripts/fetch-v86-firmware.mjs', import.meta.url), 'utf8');
 const headersBuild = await readFile(new URL('../scripts/generate-netlify-headers.mjs', import.meta.url), 'utf8');
-assert.match(linux4Entry, /firmwareUrl\\('seabios\\.bin'\\)/, 'Linux 4 BIOS must use the Cloudflare worker release route');
-assert.match(linux4Entry, /firmwareUrl\\('vgabios\\.bin'\\)/, 'Linux 4 VGA BIOS must use the Cloudflare worker release route');
-assert.match(v86Entry, /new URL\\("\\/", TRUSTED_ISO_ORIGIN\\)/, 'v86 firmware preflight must use the Cloudflare worker');
-assert.match(v86Entry, /searchParams\\.set\\("firmware", artifact\\.filename\\)/, 'v86 firmware preflight must select the pinned release asset');
-assert.match(cloudflare, /const candidates = \\[firmware\\.url, \\.\\.\\.firmware\\.fallbacks\\]/, 'Cloudflare must try primary release and fallback firmware origins');
+assert.ok(linux4Entry.includes("firmwareUrl('seabios.bin')"), 'Linux 4 BIOS must use the Cloudflare worker release route');
+assert.ok(linux4Entry.includes("firmwareUrl('vgabios.bin')"), 'Linux 4 VGA BIOS must use the Cloudflare worker release route');
+assert.ok(v86Entry.includes('new URL("/", TRUSTED_ISO_ORIGIN)'), 'v86 firmware preflight must use the Cloudflare worker');
+assert.ok(v86Entry.includes('searchParams.set("firmware", artifact.filename)'), 'v86 firmware preflight must select the pinned release asset');
+assert.ok(cloudflare.includes('const candidates = [firmware.url, ...firmware.fallbacks]'), 'Cloudflare must try primary release and fallback firmware origins');
 assert.match(firmwareBuild, /createHash\('sha256'\)/);
 assert.match(headersBuild, /max-age=31536000, immutable/);
 
