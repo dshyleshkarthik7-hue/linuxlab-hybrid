@@ -190,6 +190,25 @@ export class InBrowserLinuxEngine {
     if (cmd?.startsWith('./')) { const binName = cmd.slice(2); const bin = this.readFile(binName); if (!bin) { this.exitCode = 127; return `bash: ${cmd}: No such file or directory`; } if (bin.startsWith('__TRANSPILED_C__:')) { const srcFile = bin.slice('__TRANSPILED_C__:'.length); const src = this.readFile(srcFile); if (src === null) { this.exitCode = 1; return `bash: ${cmd}: compiled source is unavailable`; } return this.executeGeneralCode(src, 'c', undefined, args); } this.exitCode = 126; return `bash: ${cmd}: cannot execute binary file`; }
     switch (cmd) {
       case 'clear': return '\x1b[2J\x1b[H'; case 'pwd': return this.getCwd(); case 'whoami': return this.env.get('USER') || 'root'; case 'date': return new Date().toUTCString(); case 'echo': return args.join(' ').replace(/^["']|["']$/g, '');
+      case 'printf': {
+        const format = args[0] || '';
+        const values = args.slice(1);
+        let valueIndex = 0;
+        const decoded = format.replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\r/g, '\r').replace(/\\\\/g, '\\');
+        return decoded.replace(/%([-+0 ]?)(\d{1,4})?(?:\.(\d{1,4}))?([sdifxXc%])/g, (_match, flag: string, widthRaw: string, precisionRaw: string, kind: string) => {
+          if (kind === '%') return '%';
+          const value = values[valueIndex++] ?? '';
+          let rendered = kind === 's' ? String(value)
+            : kind === 'f' ? Number(value || 0).toFixed(precisionRaw ? Number(precisionRaw) : 6)
+            : kind === 'x' ? Math.trunc(Number(value || 0)).toString(16)
+            : kind === 'X' ? Math.trunc(Number(value || 0)).toString(16).toUpperCase()
+            : kind === 'c' ? (String(value).length === 1 ? String(value) : String.fromCharCode(Number(value || 0)))
+            : String(Math.trunc(Number(value || 0)));
+          const width = Number(widthRaw || 0);
+          if (width > rendered.length) rendered = flag === '0' ? rendered.padStart(width, '0') : rendered.padStart(width, ' ');
+          return rendered;
+        });
+      }
       case 'uname': return args.includes('-a') ? 'Linux linuxlab 6.6.0-wasm-hypervisor #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux' : 'Linux';
       case 'ping': { const host = this.normalizeDemoArgs(args)[0] || '8.8.8.8'; return this.simulated('Network demonstration only', `PING ${host} (${host}) 56(84) bytes of data.\n64 bytes from ${host}: icmp_seq=1 ttl=118 time=12.4 ms\n64 bytes from ${host}: icmp_seq=2 ttl=118 time=11.8 ms\n64 bytes from ${host}: icmp_seq=3 ttl=118 time=12.1 ms\n--- ${host} ping statistics ---\n3 packets transmitted, 3 received, 0% packet loss, time 2003ms`); }
       case 'curl': { const target = this.normalizeDemoArgs(args)[0] || 'https://api.linuxlab.internal'; return this.simulated('HTTP demonstration only', `\x1b[32mHTTP/1.1 200 OK\x1b[0m\nContent-Type: application/json\n\n{"status":"connected","engine":"Engine A (Simulator)","target":"${target}"}`); }
@@ -199,18 +218,170 @@ export class InBrowserLinuxEngine {
       case 'ps': return this.simulated('Process list demonstration only', '  PID TTY          TIME CMD\n    1 ?        00:00:01 init\n   45 pts/0    00:00:00 bash\n  102 pts/0    00:00:00 ps');
       case 'free': return this.simulated('Memory report demonstration only — illustrative 256 MiB model, not Engine B VM RAM', '               total        used        free      shared  buff/cache   available\nMem:          256000       58240      197760           0       12000      185760\nSwap:              0           0           0');
       case 'df': return this.simulated('Disk report demonstration only', 'Filesystem     1K-blocks      Used Available Use% Mounted on\n/dev/root        8256000   1420000   6416000  18% /\ntmpfs             128000         0    128000   0% /dev/shm');
-      case 'ls': { const target=args.find(a=>!a.startsWith('-'))||'.'; const flags=args.filter(a=>a.startsWith('-')).join(''); const long=flags.includes('l'); const all=flags.includes('a'); const {node}=this.resolvePath(target); if(!node)return `ls: cannot access '${target}': No such file or directory`; if(node.type==='file')return long?`${node.permissions||'-rw-r--r--'} 1 root root ${(node.content||'').length} ${node.name}`:node.name; const entries=Array.from(node.children?.values()||[]).filter(child=>all||!child.name.startsWith('.')).sort((a,b)=>a.name.localeCompare(b.name)); if(!long)return entries.map(child=>child.type==='dir'?`\x1b[1;34m${child.name}\x1b[0m`:child.name).join('  '); return entries.map(child=>`${child.permissions||(child.type==='dir'?'drwxr-xr-x':'-rw-r--r--')} 1 root root ${(child.content||'').length} ${child.name}`).join('\n'); }
+      case 'ls': {
+        const target = args.find(a => !a.startsWith('-')) || '.';
+        const flags = args.filter(a => a.startsWith('-')).join('');
+        const long = flags.includes('l');
+        const all = flags.includes('a');
+        const wildcard = target.includes('*') || target.includes('?');
+        let entries: VirtualNode[];
+        if (wildcard) {
+          const slash = target.lastIndexOf('/');
+          const parentPath = slash >= 0 ? (target.slice(0, slash) || '/') : '.';
+          const pattern = target.slice(slash + 1);
+          const parent = this.resolvePath(parentPath).node;
+          if (!parent || parent.type !== 'dir') return 'ls: cannot access ' + target + ': No such file or directory';
+          const matches = (name: string): boolean => {
+            let nameIndex = 0, patternIndex = 0, lastStar = -1, lastStarMatch = 0;
+            while (nameIndex < name.length) {
+              if (pattern[patternIndex] === '?' || pattern[patternIndex] === name[nameIndex]) {
+                nameIndex++; patternIndex++;
+              } else if (pattern[patternIndex] === '*') {
+                lastStar = patternIndex++; lastStarMatch = nameIndex;
+              } else if (lastStar >= 0) {
+                patternIndex = lastStar + 1; nameIndex = ++lastStarMatch;
+              } else return false;
+            }
+            while (pattern[patternIndex] === '*') patternIndex++;
+            return patternIndex === pattern.length;
+          };
+          entries = Array.from(parent.children?.values() || [])
+            .filter(child => (all || !child.name.startsWith('.')) && matches(child.name))
+            .sort((a, b) => a.name.localeCompare(b.name));
+          if (!entries.length) return 'ls: cannot access ' + target + ': No such file or directory';
+        } else {
+          const node = this.resolvePath(target).node;
+          if (!node) return 'ls: cannot access ' + target + ': No such file or directory';
+          if (node.type === 'file') return long
+            ? (node.permissions || '-rw-r--r--') + ' 1 root root ' + (node.content || '').length + ' ' + node.name
+            : node.name;
+          entries = Array.from(node.children?.values() || [])
+            .filter(child => all || !child.name.startsWith('.'))
+            .sort((a, b) => a.name.localeCompare(b.name));
+        }
+        if (!long) return entries.map(child => child.type === 'dir' ? '\x1b[1;34m' + child.name + '\x1b[0m' : child.name).join('  ');
+        return entries.map(child => (child.permissions || (child.type === 'dir' ? 'drwxr-xr-x' : '-rw-r--r--')) + ' 1 root root ' + (child.content || '').length + ' ' + child.name).join('\n');
+      }
       case 'cd': { const dest=args[0]||'/root'; if(dest==='~'){this.cwdPath=['root'];return '';} const {node}=this.resolvePath(dest); if(!node)return `bash: cd: ${dest}: No such file or directory`; if(node.type!=='dir')return `bash: cd: ${dest}: Not a directory`; const isAbs=dest.startsWith('/'); const parts=isAbs?dest.split('/').filter(Boolean):[...this.cwdPath,...dest.split('/').filter(Boolean)]; const clean:string[]=[]; for(const p of parts){if(p==='..')clean.pop();else if(p!=='.')clean.push(p);} this.cwdPath=clean; return ''; }
       case 'mkdir': { const parents=args.includes('-p')||args.includes('--parents'); const paths=args.filter(a=>!a.startsWith('-')); if(!paths.length)return 'mkdir: missing operand'; for(const path of paths){const parts=path.split('/').filter(Boolean);let current=path.startsWith('/')?'/':'';for(const [i,part] of parts.entries()){current=(current==='/'?'/':current?current+'/':'')+part;const {node,parent,name}=this.resolvePath(current);if(node){if(i===parts.length-1&&!parents)return `mkdir: cannot create directory '${path}': File exists`;if(node.type!=='dir')return `mkdir: cannot create directory '${path}': Not a directory`;continue;}if(!parent?.children)return `mkdir: cannot create directory '${path}': No such file or directory`;parent.children.set(name,{name,type:'dir',permissions:'drwxr-xr-x',children:new Map(),parent});}}return ''; }
       case 'touch': { const files=args.filter(a=>!a.startsWith('-')); if(!files.length)return 'touch: missing file operand'; for(const file of files){const existing=this.resolvePath(file).node;if(!existing&&!this.writeFile(file,''))return `touch: cannot touch '${file}': No such file or directory`;if(existing?.type==='dir')return `touch: cannot touch '${file}': Is a directory`;}return ''; }
       case 'rm': { const recursive=args.some(a=>a==='-r'||a==='-R'||a==='--recursive'||/^-[a-zA-Z]*[rR][a-zA-Z]*$/.test(a)); const targets=args.filter(a=>!a.startsWith('-')); if(!targets.length)return 'rm: missing operand'; for(const target of targets){const {node,parent,name}=this.resolvePath(target);if(!node||!parent?.children)return `rm: cannot remove '${target}': No such file or directory`;if(node.type==='dir'&&!recursive)return `rm: cannot remove '${target}': Is a directory`;parent.children.delete(name);}return ''; }
-      case 'cp': { const operands=args.filter(a=>!a.startsWith('-'));if(operands.length<2)return 'cp: missing destination file operand';const destination=operands[operands.length-1];const sources=operands.slice(0,-1);const destinationNode=this.resolvePath(destination).node;if(sources.length>1&&destinationNode?.type!=='dir')return `cp: target '${destination}' is not a directory`;for(const source of sources){const sourceNode=this.resolvePath(source).node;if(!sourceNode)return `cp: cannot stat '${source}': No such file or directory`;if(sourceNode.type!=='file')return `cp: -r not specified; omitting directory '${source}'`;const target=destinationNode?.type==='dir'?destination.replace(/\/$/,'')+'/'+sourceNode.name:destination;if(!this.writeFile(target,sourceNode.content||''))return `cp: cannot create regular file '${target}': No such file or directory`;}return ''; }
-      case 'mv': { const operands=args.filter(a=>!a.startsWith('-'));if(operands.length<2)return 'mv: missing destination file operand';const destination=operands[operands.length-1];const sources=operands.slice(0,-1);const destinationNode=this.resolvePath(destination).node;if(sources.length>1&&destinationNode?.type!=='dir')return `mv: target '${destination}' is not a directory`;for(const source of sources){const sourceNode=this.resolvePath(source).node;if(!sourceNode)return `mv: cannot stat '${source}': No such file or directory`;if(sourceNode.type!=='file')return `mv: cannot move '${source}': directory moves are not supported in the simulator`;const target=destinationNode?.type==='dir'?destination.replace(/\/$/,'')+'/'+sourceNode.name:destination;if(target===source)continue;if(!this.writeFile(target,sourceNode.content||''))return `mv: cannot move '${source}' to '${target}': No such file or directory`;this.deletePath(source);}return ''; }
+      case 'cp': {
+        const recursive = args.some(a => a === '-r' || a === '-R' || a === '--recursive' || /^-[a-zA-Z]*[rR][a-zA-Z]*$/.test(a));
+        const operands = args.filter(a => !a.startsWith('-'));
+        if (operands.length < 2) return 'cp: missing destination file operand';
+        const destination = operands[operands.length - 1];
+        const sources = operands.slice(0, -1);
+        const destinationNode = this.resolvePath(destination).node;
+        if (sources.length > 1 && destinationNode?.type !== 'dir') return 'cp: target ' + destination + ' is not a directory';
+        const normalize = (value: string) => {
+          const parts = value.startsWith('/') ? [] : [...this.cwdPath];
+          for (const part of value.split('/')) { if (!part || part === '.') continue; if (part === '..') parts.pop(); else parts.push(part); }
+          return '/' + parts.join('/');
+        };
+        const clone = (source: VirtualNode, name: string, parent: VirtualNode): VirtualNode => {
+          const copied: VirtualNode = { name, type: source.type, content: source.content, permissions: source.permissions, parent };
+          if (source.type === 'dir') {
+            copied.children = new Map();
+            for (const [childName, child] of source.children || []) copied.children.set(childName, clone(child, childName, copied));
+          }
+          return copied;
+        };
+        for (const source of sources) {
+          const sourceNode = this.resolvePath(source).node;
+          if (!sourceNode) return 'cp: cannot stat ' + source + ': No such file or directory';
+          if (sourceNode.type === 'dir' && !recursive) return 'cp: -r not specified; omitting directory ' + source;
+          const target = destinationNode?.type === 'dir' ? destination.replace(/\/$/, '') + '/' + sourceNode.name : destination;
+          const sourcePath = normalize(source);
+          const targetPath = normalize(target);
+          if (sourceNode.type === 'dir' && (targetPath === sourcePath || targetPath.startsWith(sourcePath + '/'))) return 'cp: cannot copy a directory, ' + source + ' into itself';
+          const resolved = this.resolvePath(target);
+          if (resolved.node) {
+            if (sourceNode.type === 'file' && resolved.node.type === 'file') { this.writeFile(target, sourceNode.content || ''); continue; }
+            return 'cp: cannot create ' + target + ': File exists';
+          }
+          if (!resolved.parent?.children) return 'cp: cannot create ' + target + ': No such file or directory';
+          if (sourceNode.type === 'file') resolved.parent.children.set(resolved.name, { ...sourceNode, name: resolved.name, parent: resolved.parent });
+          else resolved.parent.children.set(resolved.name, clone(sourceNode, resolved.name, resolved.parent));
+        }
+        return '';
+      }
+      case 'mv': {
+        const operands = args.filter(a => !a.startsWith('-'));
+        if (operands.length < 2) return 'mv: missing destination file operand';
+        const destination = operands[operands.length - 1];
+        const sources = operands.slice(0, -1);
+        const destinationNode = this.resolvePath(destination).node;
+        if (sources.length > 1 && destinationNode?.type !== 'dir') return 'mv: target ' + destination + ' is not a directory';
+        const normalize = (value: string) => {
+          const parts = value.startsWith('/') ? [] : [...this.cwdPath];
+          for (const part of value.split('/')) { if (!part || part === '.') continue; if (part === '..') parts.pop(); else parts.push(part); }
+          return '/' + parts.join('/');
+        };
+        for (const source of sources) {
+          const sourceResolved = this.resolvePath(source);
+          const sourceNode = sourceResolved.node;
+          if (!sourceNode || !sourceResolved.parent?.children) return 'mv: cannot stat ' + source + ': No such file or directory';
+          const target = destinationNode?.type === 'dir' ? destination.replace(/\/$/, '') + '/' + sourceNode.name : destination;
+          const sourcePath = normalize(source);
+          const targetPath = normalize(target);
+          if (targetPath === sourcePath) continue;
+          if (sourceNode.type === 'dir' && targetPath.startsWith(sourcePath + '/')) return 'mv: cannot move ' + source + ' to a subdirectory of itself';
+          const targetResolved = this.resolvePath(target);
+          if (targetResolved.node) return 'mv: cannot move ' + source + ' to ' + target + ': File exists';
+          if (!targetResolved.parent?.children) return 'mv: cannot move ' + source + ' to ' + target + ': No such file or directory';
+          sourceResolved.parent.children.delete(sourceResolved.name);
+          sourceNode.name = targetResolved.name;
+          sourceNode.parent = targetResolved.parent;
+          targetResolved.parent.children.set(targetResolved.name, sourceNode);
+        }
+        return '';
+      }
       case 'find': { const startPath=args[0]&&!args[0].startsWith('-')?args[0]:'.';const nameIndex=args.indexOf('-name');const typeIndex=args.indexOf('-type');const namePattern=nameIndex>=0?args[nameIndex+1]?.replace(/^['"]|['"]$/g,''):undefined;const typeFilter=typeIndex>=0?args[typeIndex+1]:undefined;const resolved=this.resolvePath(startPath);if(!resolved.node)return `find: '${startPath}': No such file or directory`;const results:string[]=[];const matches=(name:string)=>{if(!namePattern)return true;if(!namePattern.includes('*'))return name===namePattern;const parts=namePattern.split('*');return name.startsWith(parts[0])&&name.endsWith(parts[parts.length-1]);};const walk=(current:VirtualNode,currentPath:string,isRoot=false)=>{const typeOk=!typeFilter||(typeFilter==='f'&&current.type==='file')||(typeFilter==='d'&&current.type==='dir');if(!isRoot&&typeOk&&matches(current.name))results.push(currentPath);if(current.type==='dir'&&current.children)for(const child of current.children.values())walk(child,currentPath==='/'?'/'+child.name:currentPath+'/'+child.name);};const base=startPath==='.'?this.getCwd():startPath.replace(/\/$/,'')||'/';walk(resolved.node,base,true);return results.join('\n'); }
       case 'false': this.exitCode=1; return ''; case 'true': return '';
       case 'test': case '[': { const testArgs=cmd==='['&&args[args.length-1]===']'?args.slice(0,-1):args;let ok=false;if(testArgs.length===1)ok=Boolean(testArgs[0]);else if(testArgs[0]==='-d')ok=this.resolvePath(testArgs[1]).node?.type==='dir';else if(testArgs[0]==='-f')ok=this.resolvePath(testArgs[1]).node?.type==='file';else if(testArgs[0]==='-e')ok=Boolean(this.resolvePath(testArgs[1]).node);else if(testArgs[0]==='-z')ok=(testArgs[1]||'').length===0;else if(testArgs[0]==='-n')ok=(testArgs[1]||'').length>0;else if(testArgs.length>=3&&testArgs[1]==='=')ok=testArgs[0]===testArgs[2];else if(testArgs.length>=3&&testArgs[1]==='!=')ok=testArgs[0]!==testArgs[2];this.exitCode=ok?0:1;return ''; }
       case 'cat': { if(!args.length)return stdin;const output:string[]=[];for(const file of args){const data=this.readFile(file);if(data===null)return `cat: ${file}: No such file or directory`;output.push(data);}return output.join(''); }
-      case 'grep': { let ignoreCase=false,showLine=false,invert=false;const operands:string[]=[];for(let i=0;i<args.length;i++){const arg=args[i];if(arg==='--'){operands.push(...args.slice(i+1));break;}if(arg.startsWith('-')&&arg!=='-'){for(const flag of arg.slice(1)){if(flag==='i')ignoreCase=true;else if(flag==='n')showLine=true;else if(flag==='v')invert=true;else {this.exitCode=2;return `grep: invalid option -- '${flag}'`;}}}else operands.push(arg);}if(!operands.length){this.exitCode=2;return 'grep: missing search pattern';}const pat=operands[0];const files=operands.slice(1);const data=files.length?files.map(file=>{const value=this.readFile(file);return value===null?null:{file,value};}):[{file:'',value:stdin}];const missingIndex=data.findIndex(item=>item===null);if(missingIndex>=0){this.exitCode=2;return `grep: ${files[missingIndex]}: No such file or directory`;}const output:string[]=[];let matched=false;for(const item of data as {file:string;value:string}[]){for(const [index,line] of item.value.split('\n').entries()){const contains=ignoreCase?line.toLowerCase().includes(pat.toLowerCase()):line.includes(pat);if(invert?contains:!contains)continue;matched=true;const prefix=(data.length>1?item.file+':':'')+(showLine?index+1+':':'');output.push(prefix+line);}}this.exitCode=matched?0:1;return output.join('\n'); }
+      case 'grep': {
+        let ignoreCase = false, showLine = false, invert = false, countMatches = false;
+        const operands: string[] = [];
+        for (let i = 0; i < args.length; i++) {
+          const arg = args[i];
+          if (arg === '--') { operands.push(...args.slice(i + 1)); break; }
+          if (arg.startsWith('-') && arg !== '-') {
+            for (const flag of arg.slice(1)) {
+              if (flag === 'i') ignoreCase = true;
+              else if (flag === 'n') showLine = true;
+              else if (flag === 'v') invert = true;
+              else if (flag === 'c') countMatches = true;
+              else { this.exitCode = 2; return "grep: invalid option -- '" + flag + "'"; }
+            }
+          } else operands.push(arg);
+        }
+        if (!operands.length) { this.exitCode = 2; return 'grep: missing search pattern'; }
+        const pattern = operands[0];
+        const files = operands.slice(1);
+        const data = files.length ? files.map(file => { const value = this.readFile(file); return value === null ? null : { file, value }; }) : [{ file: '', value: stdin }];
+        const missingIndex = data.findIndex(item => item === null);
+        if (missingIndex >= 0) { this.exitCode = 2; return 'grep: ' + files[missingIndex] + ': No such file or directory'; }
+        const output: string[] = [];
+        let anyMatched = false;
+        for (const item of data as { file: string; value: string }[]) {
+          let fileMatches = 0;
+          for (const [index, line] of item.value.split('\n').entries()) {
+            const contains = ignoreCase ? line.toLowerCase().includes(pattern.toLowerCase()) : line.includes(pattern);
+            if (invert ? contains : !contains) continue;
+            anyMatched = true;
+            fileMatches++;
+            if (!countMatches) {
+              const prefix = (data.length > 1 ? item.file + ':' : '') + (showLine ? index + 1 + ':' : '');
+              output.push(prefix + line);
+            }
+          }
+          if (countMatches) output.push((data.length > 1 ? item.file + ':' : '') + fileMatches);
+        }
+        this.exitCode = anyMatched ? 0 : 1;
+        return output.join('\n');
+      }
       case 'nano': case 'vi': case 'vim': { const file=args[0]||'main.c';let current=this.readFile(file);if(current===null){this.writeFile(file,'');current='';}if(this.onEditorOpen)this.onEditorOpen(file,current);return `\x1b[33m[Opened '${file}' in Code Editor]\x1b[0m`; }
       case 'which': { const target=args[0];if(!target)return 'which: missing argument';const known=new Set(['bash','sh','ls','cd','mkdir','touch','rm','cp','mv','cat','grep','head','tail','gcc','clang','javac','java','nano','vi','vim','ps','top','htop','free','df','ping','curl','ip','ifconfig','chmod','pwd','whoami']);return known.has(target)?`/usr/bin/${target}`:''; }
       case 'help': return 'LinuxLab simulator commands: ls cd pwd mkdir touch rm cp mv cat grep head tail wc sort uniq echo printf export env history which gcc clang javac java chmod stat ps top free df ping curl ip ifconfig. C runtime: int/float/char/string, arrays, functions, if/else, for/while, break/continue, printf/puts/scanf/getchar, common string/math helpers. Use ./a.out INPUT... for simulated stdin; use Engine B + real GCC for full C/Linux.';

@@ -80,6 +80,13 @@ assert.equal(manifest.artifacts.find((artifact) => artifact.image === 'linux4').
 assert.match(manifest.artifacts.find((artifact) => artifact.image === 'linux4').fallbackUrls[0], /^https:\/\/github\.com\/dshyleshkarthik7-hue\/linuxlab-hybrid\/releases\/download\/v3\.00\/linux4\.iso$/);
 
 assert.match(worker, /getFirmware/);
+assert.match(worker, /fallbacks: artifact\.fallbackUrls \?\? \[\]/, 'firmware entries must retain their pinned release fallback list');
+assert.match(worker, /const candidates = \[firmware\.url, \.\.\.firmware\.fallbacks\]/, 'firmware delivery must try pinned release and fallback origins');
+for (const filename of ['seabios.bin', 'vgabios.bin']) {
+  const firmware = manifest.artifacts.find((artifact) => artifact.filename === filename);
+  assert.ok(firmware?.url.startsWith('https://github.com/dshyleshkarthik7-hue/linuxlab-hybrid/releases/download/v86-firmware-1/'), filename + ' must use the pinned release asset');
+  assert.equal(firmware?.delivery, 'Cloudflare Worker -> pinned GitHub Release (SHA-256 verified)');
+}
 assert.match(worker, /\?firmware=/);
 assert.match(worker, /X-LinuxLab-Artifact-Size/);
 

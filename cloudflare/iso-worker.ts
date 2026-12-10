@@ -45,10 +45,10 @@ const IMAGES = Object.fromEntries(
 ) as Record<'developer' | 'virt' | 'linux4', Image>;
 
 type ImageName = keyof typeof IMAGES;
-type Firmware = { url: string; sha256: string; size: number; filename: string; };
+type Firmware = { url: string; sha256: string; size: number; filename: string; fallbacks: string[]; };
 const FIRMWARES = Object.fromEntries(
   (manifest.artifacts as ManifestArtifact[]).filter((artifact) => artifact.release === 'v86-firmware-1').map((artifact) => [artifact.filename, {
-    url: artifact.url, sha256: artifact.sha256, size: artifact.size, filename: artifact.filename,
+    url: artifact.url, sha256: artifact.sha256, size: artifact.size, filename: artifact.filename, fallbacks: artifact.fallbackUrls ?? [],
   }]),
 ) as Record<string, Firmware>;
 
@@ -234,7 +234,7 @@ export default {
       const firmwareKey = new Request(keyUrl.toString(), { method: 'GET' });
       const cachedFirmware = await caches.default.match(firmwareKey);
       if (cachedFirmware) return request.method === 'HEAD' ? new Response(null, { status: 200, headers: cachedFirmware.headers }) : cachedFirmware;
-      const candidates = [firmware.url].filter((candidate) => { try { return new URL(candidate).origin !== url.origin && isTrustedUpstream(candidate); } catch { return false; } });
+      const candidates = [firmware.url, ...firmware.fallbacks].filter((candidate) => { try { return new URL(candidate).origin !== url.origin && isTrustedUpstream(candidate); } catch { return false; } });
       const upstreams = candidates.map(async (candidate) => {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
