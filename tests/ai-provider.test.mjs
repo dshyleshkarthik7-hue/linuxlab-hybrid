@@ -110,8 +110,9 @@ const status = (code) => ({ ok: false, status: code, json: async () => ({}) });
     }
   });
   assert.equal(calls.length, 1, "Gemini must be the first-choice generator provider");
-  assert.match(calls[0].url, /generativelanguage\\.googleapis\\.com/);
+  assert.match(calls[0].url, /generativelanguage\.googleapis\.com/);
   assert.equal(calls[0].body.model, "gemini-3.5-flash-lite");
   assert.equal(result.provider, "Google Gemini free tier");
 }
-\nconsole.log("AI provider fallback tests passed.");
+
+console.log("AI provider fallback tests passed.");
