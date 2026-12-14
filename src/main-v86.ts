@@ -360,14 +360,18 @@ export class V86LinuxTerminal {
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
   }
 
-  private async preflightRuntimeAssets(signal: AbortSignal) /* fetch('/seabios.bin') fetch('/vgabios.bin') */: Promise<{ seabios: ArrayBuffer; vgabios: ArrayBuffer }> {
+  private async preflightRuntimeAssets(signal: AbortSignal): Promise<{ seabios: ArrayBuffer; vgabios: ArrayBuffer }> {
     const load = async (artifact: typeof SEABIOS_ARTIFACT): Promise<ArrayBuffer> => {
-      const response = await fetch(`/${artifact.filename}`, { cache: 'force-cache', signal });
+      const endpoint = new URL("/", TRUSTED_ISO_ORIGIN);
+      endpoint.searchParams.set("firmware", artifact.filename);
+      const response = await fetch(endpoint, { cache: "force-cache", signal });
       if (!response.ok) throw new Error(`Required VM firmware failed to load: ${artifact.filename} (${response.status})`);
+      const servedDigest = response.headers.get("X-LinuxLab-SHA256");
+      if (servedDigest !== artifact.sha256) throw new Error(`Required VM firmware failed edge SHA-256 verification: ${artifact.filename}`);
       const bytes = await response.arrayBuffer();
       if (bytes.byteLength !== artifact.size) throw new Error(`Required VM firmware failed size verification: ${artifact.filename}`);
-      const digest = await crypto.subtle.digest('SHA-256', bytes);
-      const actual = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const actual = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
       if (actual !== artifact.sha256) throw new Error(`Required VM firmware failed SHA-256 verification: ${artifact.filename}`);
       return bytes;
     };

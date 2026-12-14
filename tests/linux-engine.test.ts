@@ -136,6 +136,17 @@ async function run() {
   assert.equal(await e.execute('export GREETING=world && echo "$GREETING"'), 'world');
   assert.equal(await e.execute("echo '$GREETING'"), '$GREETING');
   assert.equal(await e.execute('false; echo $?'), '1');
+  assert.equal(await e.execute("printf 'hello %s\\n' world"), 'hello world\n');
+  assert.equal(await e.execute("printf '%04d %.2f %%\\n' 7 3.5"), '0007 3.50 %\n');
+  assert.equal(await e.execute("grep -c beta /tmp/regression/text"), '1');
+  assert.equal(await e.execute('touch /tmp/regression/alpha.txt /tmp/regression/beta.txt /tmp/regression/gamma.log'), '');
+  assert.equal(await e.execute('ls /tmp/regression/*.txt'), 'alpha.txt  beta.txt');
+  assert.equal(await e.execute('mkdir -p /tmp/regression/copy-source/nested && echo content > /tmp/regression/copy-source/nested/value.txt'), '');
+  assert.equal(await e.execute('cp -r /tmp/regression/copy-source /tmp/regression/copy-dest'), '');
+  assert.equal(await e.execute('cat /tmp/regression/copy-dest/nested/value.txt'), 'content');
+  assert.equal(await e.execute('mv /tmp/regression/copy-dest /tmp/regression/moved-copy && cat /tmp/regression/moved-copy/nested/value.txt'), 'content');
+  assert.equal(await e.execute('mv /tmp/regression/moved-copy /tmp/regression/moved-copy/nested'), 'mv: cannot move /tmp/regression/moved-copy to a subdirectory of itself');
+  assert.equal(await e.execute('cp -r /tmp/regression/copy-source /tmp/regression/copy-source/nested/loop'), 'cp: cannot copy a directory, /tmp/regression/copy-source into itself');
 
   console.log('LinuxTerminal engine checks passed');
 }

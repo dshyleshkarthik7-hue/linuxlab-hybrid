@@ -1,7 +1,7 @@
 import * as xtermModule from '@xterm/xterm';
 import * as fitModule from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
-import { artifactForIsoUrl, fetchVerifiedIso } from './core/verified-iso-fetch.ts';
+import { artifactForIsoUrl, fetchVerifiedIso, TRUSTED_ISO_ORIGIN } from './core/verified-iso-fetch.ts';
 import { VM_RESOURCE_POLICIES, VMRuntimeResourceEnforcer } from './engine/VMResourcePolicy.ts';
 
 const TerminalCtor = xtermModule.Terminal;
@@ -12,6 +12,12 @@ declare global { interface Window { V86?: new (options: Record<string, unknown>)
 
 const POLICY = VM_RESOURCE_POLICIES.linux4;
 const ISO_URL = '/api/linux4-iso';
+
+function firmwareUrl(filename: 'seabios.bin' | 'vgabios.bin'): string {
+  const endpoint = new URL('/', TRUSTED_ISO_ORIGIN);
+  endpoint.searchParams.set('firmware', filename);
+  return endpoint.toString();
+}
 
 async function boot(): Promise<void> {
   const container = document.getElementById('linux4-terminal');
@@ -45,7 +51,7 @@ async function boot(): Promise<void> {
     const V86Runtime = Runtime;
     let serial = ''; let guestReady = false;
     const markGuestReady = () => { if (guestReady || !config.integrityVerified) return; guestReady = true; config.guestReady = true; if (bootTimer !== null) window.clearTimeout(bootTimer); health.dataset.state = 'ready'; health.setAttribute('aria-label', 'Linux 4 ready'); status.textContent = 'Linux 4 • ready'; };
-    vm = new V86Runtime({ wasm_path: '/v86.wasm', memory_size: enforcer.memoryBytes, vga_memory_size: enforcer.vgaMemoryBytes, screen_container: screen, bios: { url: '/seabios.bin' }, vga_bios: { url: '/vgabios.bin' }, cdrom: { buffer: iso }, boot_order: 0x20, autostart: true, disable_speaker: true, net_device: { type: 'none' } });
+    vm = new V86Runtime({ wasm_path: '/v86.wasm', memory_size: enforcer.memoryBytes, vga_memory_size: enforcer.vgaMemoryBytes, screen_container: screen, bios: { url: firmwareUrl('seabios.bin') }, vga_bios: { url: firmwareUrl('vgabios.bin') }, cdrom: { buffer: iso }, boot_order: 0x20, autostart: true, disable_speaker: true, net_device: { type: 'none' } });
     bootTimer = window.setTimeout(() => { if (!guestReady) { cleanup(); health.dataset.state = 'offline'; status.textContent = 'Linux 4 • boot timeout'; } }, POLICY.bootTimeoutMs);
     sessionTimer = window.setTimeout(() => { cleanup(); health.dataset.state = 'offline'; status.textContent = 'Linux 4 • session limit reached'; }, enforcer.remainingSessionMs());
     vm.add_listener('serial0-output-byte', (value?: number) => {
