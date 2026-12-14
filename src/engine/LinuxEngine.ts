@@ -323,8 +323,18 @@ export class InBrowserLinuxEngine {
           if (targetPath === sourcePath) continue;
           if (sourceNode.type === 'dir' && targetPath.startsWith(sourcePath + '/')) return 'mv: cannot move ' + source + ' to a subdirectory of itself';
           const targetResolved = this.resolvePath(target);
-          if (targetResolved.node) return 'mv: cannot move ' + source + ' to ' + target + ': File exists';
+          const existingTarget = targetResolved.node;
           if (!targetResolved.parent?.children) return 'mv: cannot move ' + source + ' to ' + target + ': No such file or directory';
+          if (existingTarget) {
+            if (sourceNode.type !== existingTarget.type) {
+              return 'mv: cannot overwrite ' + target + ' with ' + (sourceNode.type === 'dir' ? 'non-directory' : 'directory');
+            }
+            if (existingTarget.type === 'dir' && existingTarget.children?.size) {
+              return 'mv: cannot move ' + source + ' to ' + target + ': Directory not empty';
+            }
+            if (existingTarget.type === 'dir' && existingTarget.children) existingTarget.children.clear();
+            targetResolved.parent.children.delete(targetResolved.name);
+          }
           sourceResolved.parent.children.delete(sourceResolved.name);
           sourceNode.name = targetResolved.name;
           sourceNode.parent = targetResolved.parent;
