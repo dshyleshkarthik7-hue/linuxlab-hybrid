@@ -50,6 +50,10 @@ try { await startServers(); log('browser',`launching Chromium; deadline=${browse
           'content-length': String(body.length),
           'cache-control': 'no-store',
           'x-linuxlab-sha256': firmwareAssets.find(([name]) => name === firmwareName)?.[3] || '',
+          // Cross-origin browser fetches cannot read integrity metadata unless the
+          // response explicitly exposes this custom header, just like the worker.
+          'access-control-allow-origin': request.headers()['origin'] || 'null',
+          'access-control-expose-headers': 'Content-Length, X-LinuxLab-SHA256, X-LinuxLab-Artifact-Size',
         },
         body,
       });
