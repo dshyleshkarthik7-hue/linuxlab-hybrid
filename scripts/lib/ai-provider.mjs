@@ -5,12 +5,12 @@
  */
 const DEFAULT_ORDER = ["gemini", "openrouter"];
 const ROLE_DEFAULTS = {
-  generator: { order: ["openrouter", "gemini"], openrouter: "arcee-ai/trinity-large-preview:free", gemini: "gemini-3.1-flash-lite" },
-  verifier: { order: ["openrouter", "gemini"], openrouter: "arcee-ai/trinity-mini:free", gemini: "gemini-3.1-flash-lite" },
-  final: { order: ["gemini", "openrouter"], openrouter: "openrouter/free", gemini: "gemini-3.1-flash-lite" },
-  default: { order: DEFAULT_ORDER, openrouter: "openrouter/free", gemini: "gemini-3.1-flash-lite" }
+  generator: { order: ["gemini", "openrouter"], openrouter: "arcee-ai/trinity-large-preview:free", gemini: "gemini-3.5-flash-lite" },
+  verifier: { order: ["gemini", "openrouter"], openrouter: "arcee-ai/trinity-mini:free", gemini: "gemini-3.5-flash-lite" },
+  final: { order: ["gemini", "openrouter"], openrouter: "openrouter/free", gemini: "gemini-3.5-flash-lite" },
+  default: { order: DEFAULT_ORDER, openrouter: "openrouter/free", gemini: "gemini-3.5-flash-lite" }
 };
-const GEMINI_FREE_MODELS = new Set(["gemini-3.1-flash-lite", "gemini-2.5-flash-lite"]);
+const GEMINI_FREE_MODELS = new Set(["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]);
 const OPENROUTER_SAFE_FALLBACKS = {
   generator: ["arcee-ai/trinity-large-preview:free", "arcee-ai/trinity-mini:free", "openrouter/free"],
   verifier: ["arcee-ai/trinity-mini:free", "arcee-ai/trinity-large-preview:free", "openrouter/free"],
@@ -40,7 +40,7 @@ function modelCandidates(name, env, role) {
   const defaults = ROLE_DEFAULTS[role] || ROLE_DEFAULTS.default;
   if (name === "gemini") {
     const configured = env["AI_" + roleKey + "_GEMINI_MODELS"] || env["AI_" + roleKey + "_GEMINI_MODEL"] || env.GEMINI_MODEL;
-    const list = configured ? String(configured).split(",").map(x => x.trim()).filter(Boolean) : [defaults.gemini, "gemini-2.5-flash-lite"];
+    const list = configured ? String(configured).split(",").map(x => x.trim()).filter(Boolean) : [defaults.gemini, "gemini-3.1-flash-lite"];
     return [...new Set(list)].filter(model => {
       if (!GEMINI_FREE_MODELS.has(model)) throw new Error("Gemini model is not on the free-tier allowlist. Allowed: " + [...GEMINI_FREE_MODELS].join(", "));
       return true;

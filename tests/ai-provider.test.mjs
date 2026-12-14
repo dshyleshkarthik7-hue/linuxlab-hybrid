@@ -13,7 +13,7 @@ const status = (code) => ({ ok: false, status: code, json: async () => ({}) });
   });
   assert.equal(calls.length, 2);
   assert.match(calls[0].url, /generativelanguage\.googleapis\.com/);
-  assert.equal(calls[0].body.model, "gemini-3.1-flash-lite");
+  assert.equal(calls[0].body.model, "gemini-3.5-flash-lite");
   assert.match(calls[1].url, /openrouter\.ai/);
   assert.equal(calls[1].body.model, "openrouter/free");
   assert.equal(result.provider, "OpenRouter free models");
@@ -27,7 +27,7 @@ const status = (code) => ({ ok: false, status: code, json: async () => ({}) });
   await assert.rejects(() => completeChat({ messages, env: { OPENROUTER_API_KEY: "x", OPENROUTER_MODEL: "openai/gpt-oss-120b" }, fetchImpl: async () => ok("x") }), /explicitly :free/);
 }
 {
-  await assert.rejects(() => completeChat({ messages, env: { GEMINI_API_KEY: "x", GEMINI_MODEL: "gemini-3.8-flash" }, fetchImpl: async () => ok("x") }), /not on the free-tier allowlist/);
+  await assert.rejects(() => completeChat({ messages, env: { GEMINI_API_KEY: "x", GEMINI_MODEL: "gemini-2.5-flash-lite" }, fetchImpl: async () => ok("x") }), /not on the free-tier allowlist/);
 }
 {
   await assert.rejects(() => completeChat({ messages, env: { AI_PROVIDER_ORDER: "huggingface", HF_TOKEN: "x" }, fetchImpl: async () => ok("x") }), /disabled in zero-cost mode/);
@@ -96,6 +96,23 @@ const status = (code) => ({ ok: false, status: code, json: async () => ({}) });
   });
   assert.equal(calls.length, 2, "schema-invalid JSON must trigger a free-model fallback");
   assert.match(result.text, /definition/);
+}
+
+
+{
+  const calls = [];
+  const result = await completeChat({
+    messages, role: "generator", expectJson: true,
+    env: { GEMINI_API_KEY: "test-gemini", OPENROUTER_API_KEY: "test-openrouter" },
+    fetchImpl: async (url, init) => {
+      calls.push({ url, body: JSON.parse(init.body) });
+      return ok('{"name":"pwd","definition":"Print the working directory."}', {}, "gemini-3.5-flash-lite");
+    }
+  });
+  assert.equal(calls.length, 1, "Gemini must be the first-choice generator provider");
+  assert.match(calls[0].url, /generativelanguage\.googleapis\.com/);
+  assert.equal(calls[0].body.model, "gemini-3.5-flash-lite");
+  assert.equal(result.provider, "Google Gemini free tier");
 }
 
 console.log("AI provider fallback tests passed.");
