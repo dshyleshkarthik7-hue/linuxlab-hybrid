@@ -95,11 +95,6 @@ export class InBrowserLinuxEngine {
     return node?.type === 'file' ? node.content ?? '' : null;
   }
 
-  private deletePath(pathStr: string): boolean {
-    const { node, parent, name } = this.resolvePath(pathStr);
-    return !!node && !!parent?.children && parent.children.delete(name);
-  }
-
   private expandVariables(input: string): string {
     let output = '';
     let quote: "'" | '"' | null = null;
