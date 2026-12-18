@@ -94,7 +94,20 @@ class FactoryTests(unittest.TestCase):
         self.assertTrue(report["modelDraftsAreNotPublishedContent"])
         self.assertEqual(report["commandLessons"]["inventory"],6161)
         self.assertEqual(report["structuredCurriculum"]["inventory"],520)
-        self.assertIsNone(report["structuredCurriculum"]["coveragePercent"])
+        self.assertEqual(report["structuredCurriculum"]["draftFiles"],0)
+        self.assertEqual(report["structuredCurriculum"]["coveragePercent"],0.0)
+        self.assertEqual(len(report["structuredCurriculum"]["missingDrafts"]),520)
+        self.assertFalse(report["structuredCurriculum"].get("notApplicable",False))
         self.assertIn("disclaimer",report)
         (ROOT/".cache/test-curriculum-quality-report.json").unlink(missing_ok=True)
+
+        # A pilot intentionally excludes structured curriculum; only a truly empty
+        # expected inventory should report N/A rather than 0% coverage.
+        pilot=subprocess.run([sys.executable,str(ROOT/"scripts/curriculum-quality-gate.py"),"--pilot-label","empty-inventory","--report",".cache/test-curriculum-empty-pilot-report.json"],cwd=ROOT,text=True,capture_output=True)
+        self.assertEqual(pilot.returncode,0,pilot.stderr)
+        empty_report=json.loads((ROOT/".cache/test-curriculum-empty-pilot-report.json").read_text())
+        self.assertEqual(empty_report["structuredCurriculum"]["inventory"],0)
+        self.assertIsNone(empty_report["structuredCurriculum"]["coveragePercent"])
+        self.assertTrue(empty_report["structuredCurriculum"]["notApplicable"])
+        (ROOT/".cache/test-curriculum-empty-pilot-report.json").unlink(missing_ok=True)
 if __name__=="__main__": unittest.main()
