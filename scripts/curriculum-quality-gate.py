@@ -130,9 +130,19 @@ def validate_record(kind, obj, file):
                     issues.append("content quiz must contain at least five questions")
                 # Validate every supplied question even when the quiz is too short.
                 # Otherwise a malformed answer key can hide behind the length error.
+                seen_questions = set()
                 for i, q in enumerate(quiz):
-                    if not isinstance(q, dict) or not isinstance(q.get("question"), str) or not q["question"].strip() or not isinstance(q.get("options"), list) or len(q["options"]) < 3 or any(not isinstance(option, str) or not option.strip() for option in q["options"]) or not isinstance(q.get("answerIndex"), int) or isinstance(q.get("answerIndex"), bool) or q["answerIndex"] < 0 or q["answerIndex"] >= len(q["options"]) or not isinstance(q.get("explanation"), str) or not q["explanation"].strip():
+                    malformed = not isinstance(q, dict) or not isinstance(q.get("question"), str) or not q["question"].strip() or not isinstance(q.get("options"), list) or len(q["options"]) < 3 or any(not isinstance(option, str) or not option.strip() for option in q["options"]) or not isinstance(q.get("answerIndex"), int) or isinstance(q.get("answerIndex"), bool) or q["answerIndex"] < 0 or q["answerIndex"] >= len(q["options"]) or not isinstance(q.get("explanation"), str) or len(q["explanation"].strip()) < 12
+                    if malformed:
                         issues.append(f"malformed quiz question at index {i}")
+                        continue
+                    normalized_question = re.sub(r"\\s+", " ", q["question"].strip().casefold())
+                    if normalized_question in seen_questions:
+                        issues.append(f"duplicate quiz question at index {i}")
+                    seen_questions.add(normalized_question)
+                    normalized_options = [re.sub(r"\\s+", " ", option.strip().casefold()) for option in q["options"]]
+                    if len(set(normalized_options)) != len(normalized_options):
+                        issues.append(f"duplicate quiz options at index {i}")
             sources = content.get("sources", [])
             safety = content.get("safetyNotes", [])
             if not isinstance(safety, list) or not safety:
