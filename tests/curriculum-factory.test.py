@@ -70,7 +70,7 @@ class FactoryTests(unittest.TestCase):
         spec=importlib.util.spec_from_file_location("quality_gate", ROOT/"scripts/curriculum-quality-gate.py")
         gate=importlib.util.module_from_spec(spec); spec.loader.exec_module(gate)
         from pathlib import Path
-        command={"name":"pwd","definition":"Print the working directory.","explanation":"Reports the current working directory.","syntax":"pwd","examples":[{"command":"pwd","expectedBehavior":"Prints a path.","testPlan":"Run in a disposable shell."}],"implementationDifferences":[],"safetyNotes":["Read-only command."],"sources":[{"title":"pwd manual","url":"https://www.gnu.org/software/coreutils/manual/html_node/pwd-invocation.html"}]}
+        command={"name":"pwd","definition":"Print the working directory.","explanation":"Reports the current working directory.","syntax":"pwd","examples":[{"command":"pwd","expectedBehavior":"Prints the current working directory path.","testPlan":"Run in a disposable shell."},{"command":"pwd -P","expectedBehavior":"Prints the physical path with symbolic links resolved where supported.","testPlan":"Run in a disposable shell from a path containing a symbolic link, if available."}],"implementationDifferences":[],"safetyNotes":["Read-only command."],"sources":[{"title":"pwd manual","url":"https://www.gnu.org/software/coreutils/manual/html_node/pwd-invocation.html"}]}
         errors,warnings=gate.validate_record("command",command,Path("pwd.json"))
         self.assertEqual(errors,[])
         self.assertEqual(warnings,[])
