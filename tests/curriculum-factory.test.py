@@ -64,6 +64,7 @@ class FactoryTests(unittest.TestCase):
         self.assertTrue(gate.find_factual_red_flags('ID=ubuntu NAME="Fedora"', "tutorial", "lesson.json"))
         self.assertTrue(gate.find_factual_red_flags("tree exit status 2 means some files were listed", "command", "tree.json"))
         self.assertFalse(gate.find_factual_red_flags('ID=ubuntu NAME="Ubuntu"', "tutorial", "lesson.json"))
+        self.assertTrue(gate.find_factual_red_flags("Run /lib/ld-linux-x86-64.so.2 --version", "tutorial", "lesson.json"))
     def test_quality_gate_validates_schemas_sources_and_quiz_keys(self):
         import importlib.util
         spec=importlib.util.spec_from_file_location("quality_gate", ROOT/"scripts/curriculum-quality-gate.py")
@@ -73,6 +74,9 @@ class FactoryTests(unittest.TestCase):
         errors,warnings=gate.validate_record("command",command,Path("pwd.json"))
         self.assertEqual(errors,[])
         self.assertEqual(warnings,[])
+        empty_sources={**command,"sources":[]}
+        errors,_=gate.validate_record("command",empty_sources,Path("pwd.json"))
+        self.assertTrue(any("candidate source" in error for error in errors))
         bad={**command,"sources":[{"title":"fake","url":"javascript:alert(1)"}]}
         errors,warnings=gate.validate_record("command",bad,Path("pwd.json"))
         self.assertEqual(errors,[])
@@ -90,6 +94,7 @@ class FactoryTests(unittest.TestCase):
         self.assertTrue(report["modelDraftsAreNotPublishedContent"])
         self.assertEqual(report["commandLessons"]["inventory"],6161)
         self.assertEqual(report["structuredCurriculum"]["inventory"],520)
+        self.assertIsNone(report["structuredCurriculum"]["coveragePercent"])
         self.assertIn("disclaimer",report)
         (ROOT/".cache/test-curriculum-quality-report.json").unlink(missing_ok=True)
 if __name__=="__main__": unittest.main()
