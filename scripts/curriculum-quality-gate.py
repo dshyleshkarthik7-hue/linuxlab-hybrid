@@ -94,8 +94,8 @@ def validate_record(kind, obj, file):
             if not isinstance(obj.get(key), list):
                 issues.append("required array missing or invalid: " + key)
         examples = obj.get("examples", [])
-        if isinstance(examples, list) and not examples:
-            issues.append("at least one command-specific example is required")
+        if isinstance(examples, list) and len(examples) < 2:
+            issues.append("at least two command-specific examples are required")
         if isinstance(obj.get("sources"), list) and not obj["sources"]:
             issues.append("at least one candidate source is required")
         for i, example in enumerate(examples if isinstance(examples, list) else []):
