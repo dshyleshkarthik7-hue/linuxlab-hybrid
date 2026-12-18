@@ -20,7 +20,7 @@ on:
       provider:
         description: "Gemini-first authoring; automatic mode falls back to OpenRouter if Gemini is unavailable"
         required: true
-        default: gemini
+        default: auto
         type: choice
         options: [auto, gemini, openrouter]
 permissions:
@@ -58,6 +58,18 @@ jobs:
           if start < 0 or not 1 <= count <= maximum:
               raise SystemExit(f"invalid batch: start >= 0 and count must be 1..{maximum}")
           PY
+      - name: Verify Gemini primary authoring credential
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "GEMINI_API_KEY is required: Gemini is the primary curriculum authoring provider."
+            exit 1
+          fi
+          if [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "OPENROUTER_API_KEY is not configured; Gemini remains enabled, but provider fallback is unavailable."
+          fi
       - name: Generate review drafts
         if: inputs.target != 'pilot'
         env:
