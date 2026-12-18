@@ -87,6 +87,13 @@ class FactoryTests(unittest.TestCase):
         curriculum={"content":{"title":"A sufficiently long title for a Linux lesson","objective":"An objective that is more than twenty five characters","prerequisites":"Prerequisites are sufficiently described for this lesson","explanation":"An explanation that is long enough to satisfy the curriculum contract and give the learner useful context.","workedExample":"A worked example that explains a safe Linux command and its expected behavior in enough detail.","expectedResult":"Expected results are described with enough detail for a learner to compare their own output.","commonMistakes":"Common mistakes are described in sufficient detail to help learners debug errors.","exercise":"A hands-on exercise with clear steps and completion criteria for the learner.","challenge":"A follow-up challenge that adds a useful variation and asks for reasoning.","reflection":"A reflection prompt that asks the learner to explain what they observed and why it matters.","steps":["step one","step two","step three"],"quiz":[{"question":"Question?","options":["A","B","C"],"answerIndex":9,"explanation":"Because this is invalid."}],"safetyNotes":["Use a disposable environment."],"sources":[{"title":"Linux manual","url":"https://man7.org/linux/man-pages/man1/ls.1.html"}]}}
         errors,warnings=gate.validate_record("curriculum",curriculum,Path("lesson.json"))
         self.assertTrue(any("malformed quiz question" in error for error in errors))
+        valid_quiz=[{"question":f"Distinct question number {i}?", "options":["First answer","Second answer","Third answer"],"answerIndex":0,"explanation":"The first answer is supported by the lesson."} for i in range(5)]
+        duplicate_quiz={**curriculum["content"],"quiz":[*valid_quiz,dict(valid_quiz[0])]}
+        errors,_=gate.validate_record("curriculum",{"content":duplicate_quiz},Path("lesson.json"))
+        self.assertTrue(any("duplicate quiz question" in error for error in errors))
+        repeated_options=[dict(valid_quiz[0],options=["Same","Same","Different"])] + valid_quiz[1:]
+        errors,_=gate.validate_record("curriculum",{"content":{**curriculum["content"],"quiz":repeated_options}},Path("lesson.json"))
+        self.assertTrue(any("duplicate quiz options" in error for error in errors))
     def test_quality_audit_reports_missing_drafts_without_claiming_completion(self):
         result=subprocess.run([sys.executable,str(ROOT/"scripts/curriculum-quality-gate.py"),"--report",".cache/test-curriculum-quality-report.json"],cwd=ROOT,text=True,capture_output=True)
         self.assertEqual(result.returncode,0, "bounded/default audit must not fail just because unprocessed inventory items have no draft yet")
