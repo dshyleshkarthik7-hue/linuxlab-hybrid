@@ -302,6 +302,8 @@ def main():
     curriculum_audit["unexpectedDrafts"] = sorted(found_curriculum_names - expected_curriculum_names)
     curriculum_audit["matchedDrafts"] = len(expected_curriculum_names & found_curriculum_names)
     curriculum_audit["coveragePercent"] = round(100 * curriculum_audit["matchedDrafts"] / len(expected_curriculum_names), 2) if expected_curriculum_names else None
+    if not expected_curriculum_names:
+        curriculum_audit["notApplicable"] = True
 
     report = {
         "schemaVersion": 1,
