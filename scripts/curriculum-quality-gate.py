@@ -73,7 +73,7 @@ def find_factual_red_flags(text, kind, filename):
     flags = []
     if re.search(r"\bID\s*=\s*['\"]?ubuntu\b", text, re.I) and re.search(r"\bNAME\s*=\s*['\"]Fedora['\"]", text, re.I):
         flags.append("contradictory os-release example: ID=ubuntu paired with NAME=Fedora")
-    if kind == "tutorial" and re.search(r"/(?:lib|lib64)/ld-linux(?:-[A-Za-z0-9_-]+)?\\.so(?:\\.[0-9]+)?", text, re.I):
+    if kind == "tutorial" and re.search(r"/(?:lib|lib64)/ld-linux(?:-[A-Za-z0-9_-]+)?\.so(?:\.[0-9]+)?", text, re.I):
         flags.append("hard-coded glibc dynamic-linker path is architecture/libc-specific; replace it with a portable, qualified inspection example")
     if kind == "command" and filename == "tree.json" and re.search(
         r"exit status.{0,100}2.{0,100}(some|files).{0,40}(listed|printed)", text, re.I | re.S
