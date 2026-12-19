@@ -5,8 +5,12 @@ const workflow = await readFile(new URL('../.github/workflows/production-smoke.y
 const smoke = await readFile(new URL('./production-smoke.mjs', import.meta.url), 'utf8');
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
-assert.match(workflow, /EXPECTED_DEPLOY_SHA:\s*\$\{\{\s*inputs\.expected_deploy_sha\s*\|\|\s*github\.sha\s*\}\}/,
-  'scheduled and manual production smoke must verify commit provenance by default');
+assert.match(workflow, /workflow_dispatch:/,
+  'production smoke must remain manually triggered during remediation');
+assert.doesNotMatch(workflow, /^\s*schedule:/m,
+  'production smoke must not run on a schedule during remediation');
+assert.match(workflow, /EXPECTED_DEPLOY_SHA:\s*\$\{\{\s*inputs\.expected_deploy_sha\s*\}\}/,
+  'commit provenance must be checked only against an explicitly supplied deployed SHA');
 assert.match(smoke, /build-info\.json/, 'production smoke must check deployed build metadata');
 assert.match(smoke, /chunkManifestResponse/, 'production smoke must fetch the live Developer Alpine chunk manifest');
 assert.match(smoke, /live chunk manifest must pin the trusted release digest/);

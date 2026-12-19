@@ -62,13 +62,22 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          PROVIDER: ${{ inputs.provider }}
         run: |
-          if [ -z "$GEMINI_API_KEY" ]; then
-            echo "GEMINI_API_KEY is required: Gemini is the primary curriculum authoring provider."
+          if [ "$PROVIDER" = "gemini" ] && [ -z "$GEMINI_API_KEY" ]; then
+            echo "GEMINI_API_KEY is required when provider=gemini."
             exit 1
           fi
-          if [ -z "$OPENROUTER_API_KEY" ]; then
-            echo "OPENROUTER_API_KEY is not configured; Gemini remains enabled, but provider fallback is unavailable."
+          if [ "$PROVIDER" = "openrouter" ] && [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "OPENROUTER_API_KEY is required when provider=openrouter."
+            exit 1
+          fi
+          if [ "$PROVIDER" = "auto" ] && [ -z "$GEMINI_API_KEY" ] && [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "Configure at least one provider secret for automatic mode."
+            exit 1
+          fi
+          if [ "$PROVIDER" = "auto" ] && [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "Warning: Gemini can run, but OpenRouter fallback is unavailable."
           fi
       - name: Generate review drafts
         if: inputs.target != 'pilot'
