@@ -12,6 +12,10 @@
   publish = "dist"
   command = "npm run build"
 
+# Deploy Previews use a separate, free Cloudflare Worker. Production keeps config/runtime.json.
+[context.deploy-preview.environment]
+  VITE_ISO_WORKER_ORIGIN = "https://linuxterminal-iso-preview.dshyleshkarthik7.workers.dev"
+
 [[edge_functions]]
   path = "/api/tutor"
   function = "tutor"
