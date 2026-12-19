@@ -134,7 +134,7 @@ def validate_record(kind, obj, file):
                 # Otherwise a malformed answer key can hide behind the length error.
                 seen_questions = set()
                 for i, q in enumerate(quiz):
-                    malformed = not isinstance(q, dict) or not isinstance(q.get("question"), str) or not q["question"].strip() or not isinstance(q.get("options"), list) or len(q["options"]) < 3 or any(not isinstance(option, str) or not option.strip() for option in q["options"]) or not isinstance(q.get("answerIndex"), int) or isinstance(q.get("answerIndex"), bool) or q["answerIndex"] < 0 or q["answerIndex"] >= len(q["options"]) or not isinstance(q.get("explanation"), str) or len(q["explanation"].strip()) < 12
+                    malformed = not isinstance(q, dict) or not isinstance(q.get("question"), str) or not q["question"].strip() or not isinstance(q.get("options"), list) or len(q["options"]) < 3 or len(q["options"]) > 5 or any(not isinstance(option, str) or len(option.strip()) < 2 for option in q["options"]) or not isinstance(q.get("answerIndex"), int) or isinstance(q.get("answerIndex"), bool) or q["answerIndex"] < 0 or q["answerIndex"] >= len(q["options"]) or not isinstance(q.get("explanation"), str) or len(q["explanation"].strip()) < 12
                     if malformed:
                         issues.append(f"malformed quiz question at index {i}")
                         continue
