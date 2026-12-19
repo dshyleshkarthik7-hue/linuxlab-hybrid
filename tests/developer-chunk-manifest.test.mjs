@@ -21,12 +21,10 @@ const pinnedDeveloper = pinnedManifest.artifacts.find((item) => item.image === '
 assert.ok(pinnedDeveloper, 'pinned Developer Alpine artifact must exist');
 
 if (checkedIn.sourceStatus === 'template-not-deployable') {
-  // Normal source checkout: the placeholder must remain explicitly non-deployable.
   assert.ok(checkedIn.chunks.length > 0);
   assert.ok(checkedIn.chunks.every((chunk) => !/^[a-f0-9]{64}$/.test(chunk.sha256)),
     'checked-in placeholder must not masquerade as verified chunk hashes');
 } else {
-  // Preview deployment workflow: the generator has replaced the template with real digests.
   assert.equal(checkedIn.schemaVersion, 1);
   assert.equal(checkedIn.artifactSize, pinnedDeveloper.size);
   assert.equal(checkedIn.artifactSha256, pinnedDeveloper.sha256);
@@ -45,12 +43,12 @@ if (checkedIn.sourceStatus === 'template-not-deployable') {
 
 const worker = await readFile('cloudflare/iso-worker.ts', 'utf8');
 const workflow = await readFile('.github/workflows/deploy-cloudflare.yml', 'utf8');
-assert.match(worker, /developerChunkManifestReady/);
-assert.match(worker, /X-LinuxLab-Chunk-SHA256/);
-assert.match(workflow, /node scripts\\/generate-iso-chunk-manifest\\.mjs/);
-assert.match(workflow, /actions: read/, 'production deploy must be able to inspect CI runs');
-assert.match(workflow, /actions\\/workflows\\/ci\\.yml\\/runs\\?head_sha=/, 'production deploy must query CI for the exact tested commit');
-assert.match(workflow, /run\\.conclusion === "success"/, 'production deploy must require a successful CI conclusion');
-assert.match(workflow, /run\\.event === "push"/, 'manual workflow dispatch alone must not count as a passing CI run');
+assert.ok(worker.includes('developerChunkManifestReady'));
+assert.ok(worker.includes('X-LinuxLab-Chunk-SHA256'));
+assert.ok(workflow.includes('node scripts/generate-iso-chunk-manifest.mjs'));
+assert.ok(workflow.includes('actions: read'), 'production deploy must be able to inspect CI runs');
+assert.ok(workflow.includes('actions/workflows/ci.yml/runs?head_sha='), 'production deploy must query CI for the exact tested commit');
+assert.ok(workflow.includes('run.conclusion === "success"'), 'production deploy must require a successful CI conclusion');
+assert.ok(workflow.includes('run.event === "push"'), 'manual workflow dispatch alone must not count as a passing CI run');
 
 console.log('Developer Alpine chunk-manifest generation and verification contract passed');
