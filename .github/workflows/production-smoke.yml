@@ -3,8 +3,8 @@ on:
   workflow_dispatch:
     inputs:
       expected_deploy_sha:
-        description: 'Optional commit SHA that the live build-info.json must report'
-        required: false
+        description: 'Exact deployed commit SHA that the live build-info.json must report'
+        required: true
         type: string
 permissions:
   contents: read
