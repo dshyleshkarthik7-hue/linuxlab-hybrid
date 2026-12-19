@@ -9,7 +9,7 @@ Configure these in **Netlify → Project configuration → Environment variables
 | Variable | Value |
 |---|---|
 | `HF_TOKEN` | Your Hugging Face token with only the access required for the selected inference provider |
-| `HF_MODEL` | `Qwen/Qwen3-8B@b968826d9c46dd6066d109eabc6255188de91218` |
+| `HF_MODEL` | `Qwen/Qwen3-8B` |
 | `UPSTASH_REDIS_REST_URL` | Your Upstash Redis REST endpoint |
 | `UPSTASH_REDIS_REST_TOKEN` | Your Upstash Redis REST token |
 | `TUTOR_ALLOWED_ORIGINS` | Exact production origins, for example `https://linuxterminal.me` |
@@ -20,7 +20,7 @@ Tutor intentionally fails closed with HTTP 503 when distributed rate limiting is
 
 ## Hugging Face Tutor
 
-The Tutor calls Hugging Face's OpenAI-compatible router from the Netlify Edge Function. The default model is `Qwen/Qwen3-8B@b968826d9c46dd6066d109eabc6255188de91218`; set `HF_MODEL` explicitly in production so the deployed model choice is visible in configuration.
+The Tutor calls Hugging Face's OpenAI-compatible router from the Netlify Edge Function. The default model is `Qwen/Qwen3-8B`; set `HF_MODEL` explicitly in production so the deployed model choice is visible in configuration.
 
 The browser never calls Hugging Face directly. High-volume ISO and firmware delivery is handled by the Cloudflare worker rather than Netlify. Tutor requests require Netlify Identity authentication, use bounded request/context sizes, and apply distributed user+IP rate limiting before calling the model provider.
 
@@ -52,7 +52,7 @@ Certificate records currently use a five-year MongoDB TTL index. This is an expl
 
 ## Production smoke test
 
-Set the GitHub Actions repository variable `PRODUCTION_BASE_URL` to the canonical deployed origin. This enables the production smoke test in CI instead of silently skipping it.
+Production smoke is deliberately manual-only during remediation. Do not enable it in routine CI or add a schedule. At the final release gate, manually run the Production smoke monitor and supply the exact deployed commit SHA as `expected_deploy_sha`.
 
 Before release, run:
 
@@ -71,7 +71,7 @@ Then manually verify:
 - A signed-in user can open Tutor.
 - An unauthenticated Tutor request receives `401`.
 - A configured production origin succeeds and an unexpected origin is rejected.
-- Tutor returns a model answer with `model: Qwen/Qwen3-8B@b968826d9c46dd6066d109eabc6255188de91218` when the provider is healthy.
+- Tutor returns a model answer with `model: Qwen/Qwen3-8B` when the provider is healthy.
 - Tutor returns the guided fallback if the provider is unavailable.
 - After the rate limit is reached, Tutor returns `429` with `Retry-After: 60`.
 - Removing the Upstash variables causes Tutor to fail closed with `503`.
