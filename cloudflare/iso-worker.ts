@@ -85,7 +85,7 @@ function corsHeaders(request: Request, env: Env): Headers {
     "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
     "CDN-Cache-Control": "public, max-age=60, stale-while-revalidate=300",
     "Access-Control-Allow-Headers": "Range, If-Range, If-None-Match, If-Modified-Since",
-    "Access-Control-Expose-Headers": "Accept-Ranges, Content-Length, Content-Range, Content-Type, ETag, X-LinuxLab-SHA256, X-LinuxLab-Chunk-Start, X-LinuxLab-Chunk-End, X-LinuxLab-Chunk-Total, X-LinuxLab-Artifact-Size, X-LinuxLab-Worker-Protocol",
+    "Access-Control-Expose-Headers": "Accept-Ranges, Content-Length, Content-Range, Content-Type, ETag, X-LinuxLab-SHA256, X-LinuxLab-Chunk-Start, X-LinuxLab-Chunk-End, X-LinuxLab-Chunk-Total, X-LinuxLab-Artifact-Size, X-LinuxLab-Worker-Protocol, X-LinuxLab-Chunk-Manifest",
   });
   const origin = request.headers.get("Origin");
   if (isAllowedOrigin(origin, env.ENVIRONMENT === "development")) headers.set("Access-Control-Allow-Origin", origin!);
