@@ -28,26 +28,13 @@ jobs:
             result="$(node --input-type=module -e '
               import { readFileSync } from "node:fs";
               const runs = JSON.parse(readFileSync("runs.json", "utf8")).workflow_runs || [];
-              const relevant = runs.filter(run =>
-                run.head_sha === process.env.TESTED_SHA &&
-                ["pull_request", "push"].includes(run.event)
-              );
-              if (relevant.some(run => run.status === "completed" && run.conclusion === "success")) {
-                console.log("passed"); process.exit(0);
-              }
-              if (relevant.length && relevant.every(run => run.status === "completed")) {
-                console.log("failed"); process.exit(0);
-              }
+              const relevant = runs.filter(run => run.head_sha === process.env.TESTED_SHA && ["pull_request", "push"].includes(run.event));
+              if (relevant.some(run => run.status === "completed" && run.conclusion === "success")) { console.log("passed"); process.exit(0); }
+              if (relevant.length && relevant.every(run => run.status === "completed")) { console.log("failed"); process.exit(0); }
               console.log("pending");
             ')"
-            if [[ "$result" == "passed" ]]; then
-              echo "Successful CI verified for $TESTED_SHA"
-              exit 0
-            fi
-            if [[ "$result" == "failed" ]]; then
-              echo "CI completed without a successful run for $TESTED_SHA"
-              exit 1
-            fi
+            if [[ "$result" == "passed" ]]; then echo "Successful CI verified for $TESTED_SHA"; exit 0; fi
+            if [[ "$result" == "failed" ]]; then echo "CI completed without a successful run for $TESTED_SHA"; exit 1; fi
             echo "CI for $TESTED_SHA is still pending; checking again in 15 seconds."
             sleep 15
           done
@@ -80,20 +67,31 @@ jobs:
           '
           npm run test:iso-worker
       - name: Deploy isolated preview Worker only
+        id: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --yes wrangler@4.69.0 deploy --config cloudflare/wrangler.jsonc --env preview
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.69.0 deploy --config cloudflare/wrangler.jsonc --env preview 2>&1 | tee deploy.log
+          version_id="$(sed -nE 's/.*Current Version ID: ([0-9a-f-]+).*/\1/p' deploy.log | tail -n1)"
+          if [[ -z "$version_id" ]]; then echo "Could not determine deployed Worker version ID"; exit 1; fi
+          echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
+          echo "preview_url=https://${version_id:0:8}-linuxterminal-iso-preview.dshyleshkarthik7.workers.dev" >> "$GITHUB_OUTPUT"
       - name: Verify preview Worker serves a real SHA-256 manifest
+        env:
+          PREVIEW_URL: ${{ steps.deploy.outputs.preview_url }}
         run: |
           set -euo pipefail
           headers="$(mktemp)"
           body="$(mktemp)"
-          curl --fail --silent --show-error --retry 3 --retry-delay 2 \
-            -D "$headers" -o "$body" \
-            -H 'Origin: https://6b2639dba636da04e70946bc--linuxterminalm.netlify.app' \
-            'https://linuxterminal-iso-preview.dshyleshkarthik7.workers.dev/?manifest=developer&sha256=9a4683039f356b6bdfa40897f1985b39d5a02e0f46d477e427e8262401301211'
-          grep -qi '^HTTP/.* 200' "$headers"
+          url="${PREVIEW_URL}/?manifest=developer&sha256=9a4683039f356b6bdfa40897f1985b39d5a02e0f46d477e427e8262401301211"
+          status="$(curl --silent --show-error --retry 3 --retry-delay 2 -w '%{http_code}' -D "$headers" -o "$body" -H 'Origin: https://6b2639dba636da04e70946bc--linuxterminalm.netlify.app' "$url")"
+          if [[ "$status" != "200" ]]; then
+            echo "Preview endpoint returned HTTP $status"
+            cat "$body"
+            exit 1
+          fi
           node --input-type=module -e '
             import { readFileSync } from "node:fs";
             const manifest = JSON.parse(readFileSync(process.argv[1], "utf8"));
