@@ -93,6 +93,12 @@ class FactoryTests(unittest.TestCase):
         repeated_options=[dict(valid_quiz[0],options=["Same","Same","Different"])] + valid_quiz[1:]
         errors,_=gate.validate_record("curriculum",{"content":{**curriculum["content"],"quiz":repeated_options}},Path("lesson.json"))
         self.assertTrue(any("duplicate quiz options" in error for error in errors))
+        too_many_quiz=[*valid_quiz, {**valid_quiz[0], "question":"A sixth distinct question for the upper-bound test?"}]
+        errors,_=gate.validate_record("curriculum",{"content":{**curriculum["content"],"quiz":too_many_quiz}},Path("lesson.json"))
+        self.assertTrue(any("no more than five" in error for error in errors))
+        too_many_options=[dict(valid_quiz[0],options=["One","Two","Three","Four","Five","Six"])] + valid_quiz[1:]
+        errors,_=gate.validate_record("curriculum",{"content":{**curriculum["content"],"quiz":too_many_options}},Path("lesson.json"))
+        self.assertTrue(any("malformed quiz question" in error for error in errors))
     def test_quality_audit_reports_missing_drafts_without_claiming_completion(self):
         result=subprocess.run([sys.executable,str(ROOT/"scripts/curriculum-quality-gate.py"),"--report",".cache/test-curriculum-quality-report.json"],cwd=ROOT,text=True,capture_output=True)
         self.assertEqual(result.returncode,0, "bounded/default audit must not fail just because unprocessed inventory items have no draft yet")
