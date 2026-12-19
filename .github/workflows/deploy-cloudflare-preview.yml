@@ -16,25 +16,43 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Require successful CI for this exact commit
+      - name: Wait for successful CI on this exact commit
         env:
           GH_TOKEN: ${{ github.token }}
           TESTED_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${TESTED_SHA}&per_page=100" > runs.json
-          node --input-type=module -e '
-            import { readFileSync } from "node:fs";
-            const runs = JSON.parse(readFileSync("runs.json", "utf8")).workflow_runs || [];
-            const passed = runs.some(run =>
-              run.head_sha === process.env.TESTED_SHA &&
-              run.status === "completed" &&
-              run.conclusion === "success" &&
-              ["pull_request", "push"].includes(run.event)
-            );
-            if (!passed) throw new Error("Refusing preview deploy: this exact commit has no successful CI run.");
-            console.log("CI verified for", process.env.TESTED_SHA);
-          '
+          deadline=$((SECONDS + 1200))
+          while (( SECONDS < deadline )); do
+            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${TESTED_SHA}&per_page=100" > runs.json
+            result="$(node --input-type=module -e '
+              import { readFileSync } from "node:fs";
+              const runs = JSON.parse(readFileSync("runs.json", "utf8")).workflow_runs || [];
+              const relevant = runs.filter(run =>
+                run.head_sha === process.env.TESTED_SHA &&
+                ["pull_request", "push"].includes(run.event)
+              );
+              if (relevant.some(run => run.status === "completed" && run.conclusion === "success")) {
+                console.log("passed"); process.exit(0);
+              }
+              if (relevant.length && relevant.every(run => run.status === "completed")) {
+                console.log("failed"); process.exit(0);
+              }
+              console.log("pending");
+            ')"
+            if [[ "$result" == "passed" ]]; then
+              echo "Successful CI verified for $TESTED_SHA"
+              exit 0
+            fi
+            if [[ "$result" == "failed" ]]; then
+              echo "CI completed without a successful run for $TESTED_SHA"
+              exit 1
+            fi
+            echo "CI for $TESTED_SHA is still pending; checking again in 15 seconds."
+            sleep 15
+          done
+          echo "Timed out waiting for CI on $TESTED_SHA"
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
