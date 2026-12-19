@@ -9,7 +9,7 @@ This runbook describes safe, evidence-based response steps. Do not claim an inci
 3. Before deploying the Cloudflare ISO worker, generate the Developer Alpine chunk manifest from the pinned GitHub Release asset. The generator validates the full asset size and SHA-256 before writing per-chunk digests. Never hand-edit or invent chunk hashes.
 4. Confirm the generated manifest contains contiguous, non-overlapping chunks, each with a 64-character lowercase SHA-256, covering exactly the pinned artifact size.
 5. Run the deployment workflow only after explicit production approval and configured Cloudflare credentials are available.
-6. Run the production smoke workflow. It defaults the expected deployment SHA to the workflow's checked-out commit and verifies `/build-info.json` reports that exact SHA; an explicit SHA may be supplied for a deliberate rollback verification. The smoke test also requires the live Developer Alpine chunk manifest to contain real, contiguous SHA-256 entries covering the pinned release size.
+6. Manually dispatch the production smoke workflow only after an approved deployment, supplying the exact deployed commit SHA as the required `expected_deploy_sha` input. It verifies `/build-info.json` reports that SHA; do not infer the expected SHA from the workflow's checkout. The smoke test also requires the live Developer Alpine chunk manifest to contain real, contiguous SHA-256 entries covering the pinned release size.
 7. If a smoke test fails, stop further deployment. Roll back through the hosting provider's known-good deployment/version mechanism, then repeat the same commit, header, and ISO probes against the rollback.
 
 ## ISO integrity or download incident
