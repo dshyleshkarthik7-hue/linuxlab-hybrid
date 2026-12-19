@@ -19,10 +19,10 @@ const validate=d=>{
   const questions=new Set();
   for(const [i,q] of d.quiz.entries()){
     if(!q||typeof q.question!=="string"||q.question.trim().length<12||!Array.isArray(q.options)||q.options.length<3||q.options.length>5||q.options.some(option=>typeof option!=="string"||option.trim().length<2)||!Number.isInteger(q.answerIndex)||q.answerIndex<0||q.answerIndex>=q.options.length||typeof q.explanation!=="string"||q.explanation.trim().length<12)throw new Error("Malformed quiz question at index "+i);
-    const question=q.question.trim().replace(/\\s+/g," ").toLocaleLowerCase();
+    const question=q.question.trim().replace(/\s+/g," ").toLocaleLowerCase();
     if(questions.has(question))throw new Error("Duplicate quiz question at index "+i);
     questions.add(question);
-    const options=q.options.map(option=>option.trim().replace(/\\s+/g," ").toLocaleLowerCase());
+    const options=q.options.map(option=>option.trim().replace(/\s+/g," ").toLocaleLowerCase());
     if(new Set(options).size!==options.length)throw new Error("Duplicate quiz options at index "+i);
   }
   if(!Array.isArray(d.safetyNotes)||!d.safetyNotes.length||d.safetyNotes.some(note=>typeof note!=="string"||!note.trim()))throw new Error("Safety notes required");
