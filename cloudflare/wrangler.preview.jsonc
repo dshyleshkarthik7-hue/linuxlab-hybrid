@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4.69.0/config-schema.json",
+  "name": "linuxterminal-iso-preview",
+  "main": "./iso-worker.ts",
+  "compatibility_date": "2026-09-18",
+  "observability": { "enabled": true },
+  "workers_dev": true,
+  "cache": { "enabled": true },
+  "ratelimits": [
+    {
+      "name": "ISO_RATE_LIMITER",
+      "namespace_id": "20261219",
+      "simple": { "limit": 120, "period": 60 }
+    }
+  ],
+  "vars": { "ENVIRONMENT": "preview" }
+}
