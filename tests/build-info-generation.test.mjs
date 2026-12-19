@@ -42,7 +42,7 @@ try {
   assert.equal(primary.result.status, 0, primary.result.stderr);
   const info = JSON.parse(await readFile(path.join(primary.cwd, 'dist/build-info.json'), 'utf8'));
   assert.equal(info.commit, primarySha, 'build metadata must preserve the full GitHub commit SHA');
-  assert.equal(info.source, 'git');
+  assert.equal(info.source, 'github-actions');
   assert.match(info.fingerprint, /^[a-f0-9]{64}$/);
 } finally {
   await rm(primary.cwd, { recursive: true, force: true });
@@ -54,6 +54,7 @@ try {
   assert.equal(fallback.result.status, 0, fallback.result.stderr);
   const info = JSON.parse(await readFile(path.join(fallback.cwd, 'dist/build-info.json'), 'utf8'));
   assert.equal(info.commit, fallbackSha, 'build metadata must fall back to a valid platform commit SHA');
+  assert.equal(info.source, 'netlify', 'metadata must identify the platform variable that supplied the SHA');
 } finally {
   await rm(fallback.cwd, { recursive: true, force: true });
 }
