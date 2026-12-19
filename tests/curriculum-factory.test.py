@@ -87,6 +87,9 @@ class FactoryTests(unittest.TestCase):
         errors,warnings=gate.validate_record("curriculum",curriculum,Path("lesson.json"))
         self.assertTrue(any("malformed quiz question" in error for error in errors))
         valid_quiz=[{"question":f"Distinct question number {i}?", "options":["First answer","Second answer","Third answer"],"answerIndex":0,"explanation":"The first answer is supported by the lesson."} for i in range(5)]
+        short_question=[dict(valid_quiz[0],question="Too short")]+valid_quiz[1:]
+        errors,_=gate.validate_record("curriculum",{"content":{**curriculum["content"],"quiz":short_question}},Path("lesson.json"))
+        self.assertTrue(any("malformed quiz question" in error for error in errors))
         duplicate_quiz={**curriculum["content"],"quiz":[*valid_quiz,dict(valid_quiz[0])]}
         errors,_=gate.validate_record("curriculum",{"content":duplicate_quiz},Path("lesson.json"))
         self.assertTrue(any("duplicate quiz question" in error for error in errors))
