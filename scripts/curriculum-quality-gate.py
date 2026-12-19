@@ -136,11 +136,11 @@ def validate_record(kind, obj, file):
                     if malformed:
                         issues.append(f"malformed quiz question at index {i}")
                         continue
-                    normalized_question = re.sub(r"\\s+", " ", q["question"].strip().casefold())
+                    normalized_question = re.sub(r"\s+", " ", q["question"].strip().casefold())
                     if normalized_question in seen_questions:
                         issues.append(f"duplicate quiz question at index {i}")
                     seen_questions.add(normalized_question)
-                    normalized_options = [re.sub(r"\\s+", " ", option.strip().casefold()) for option in q["options"]]
+                    normalized_options = [re.sub(r"\s+", " ", option.strip().casefold()) for option in q["options"]]
                     if len(set(normalized_options)) != len(normalized_options):
                         issues.append(f"duplicate quiz options at index {i}")
             sources = content.get("sources", [])
