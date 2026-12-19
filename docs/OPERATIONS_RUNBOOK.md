@@ -46,10 +46,10 @@ This runbook describes safe, evidence-based response steps. Do not claim an inci
 
 ## Monitoring and alert handling
 
-- The scheduled production smoke workflow checks the live homepage, required security headers, hostile-origin rejection, and ISO worker response behavior.
+- The production smoke workflow is manual-dispatch only. It checks the live homepage, required security headers, hostile-origin rejection, and ISO worker response behavior after an operator supplies the exact deployed SHA.
 - GitHub Actions failure notifications are the baseline alert channel; repository owners should configure a monitored notification destination and ensure scheduled workflow failures are not silently ignored.
 - On alert, record the workflow URL, commit SHA, failing probe, first-seen time, and last-known-good deployment. Re-run once only to distinguish transient transport failure from a reproducible regression; do not dismiss a deterministic security failure as flaky.
-- Verify the monitor itself by manually dispatching it and checking the workflow result. An unconfigured external paging integration must not be described as active.
+- Verify the smoke workflow by manually dispatching it after an approved deployment and checking the workflow result. An unconfigured external paging integration must not be described as active.
 
 ## Content and accessibility review
 
