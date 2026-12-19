@@ -120,14 +120,16 @@ def validate_record(kind, obj, file):
                 if not isinstance(content.get(key), str) or len(content[key].strip()) < 25:
                     issues.append("missing or shallow content field: " + key)
             steps = content.get("steps")
-            if not isinstance(steps, list) or len(steps) < 3:
-                issues.append("content steps must contain at least three steps")
+            if not isinstance(steps, list) or len(steps) < 3 or any(not isinstance(step, str) or len(step.strip()) < 12 for step in steps):
+                issues.append("content steps must contain at least three substantive string steps")
             quiz = content.get("quiz")
             if not isinstance(quiz, list):
                 issues.append("content quiz must be an array")
             else:
                 if len(quiz) < 5:
                     issues.append("content quiz must contain at least five questions")
+                if len(quiz) > 5:
+                    issues.append("content quiz must contain no more than five questions")
                 # Validate every supplied question even when the quiz is too short.
                 # Otherwise a malformed answer key can hide behind the length error.
                 seen_questions = set()
@@ -156,7 +158,7 @@ def validate_record(kind, obj, file):
             if not isinstance(title, str) or not title.strip():
                 issues.append(f"source {i} has no title")
             if not isinstance(url, str) or not re.match(r"^https://[A-Za-z0-9.-]+(?::[0-9]+)?(?:/[^\s]*)?$", url):
-                warnings.append(f"source {i} URL is malformed or not HTTPS")
+                issues.append(f"source {i} URL is malformed or not HTTPS")
     return issues, warnings
 
 def audit_dir(kind, directory, expected_items):
