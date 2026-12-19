@@ -1,5 +1,8 @@
 name: Deploy Cloudflare ISO Preview Worker
 on:
+  push:
+    branches:
+      - 'fix/**'
   workflow_dispatch:
     inputs:
       confirm_preview_deploy:
@@ -12,7 +15,7 @@ permissions:
   contents: read
 jobs:
   deploy-preview:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_preview_deploy == true }}
+    if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.confirm_preview_deploy == true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -22,19 +25,29 @@ jobs:
           TESTED_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${TESTED_SHA}&per_page=100" > runs.json
-          node --input-type=module -e '
-            import { readFileSync } from "node:fs";
-            const runs = JSON.parse(readFileSync("runs.json", "utf8")).workflow_runs || [];
-            const passed = runs.some(run =>
-              run.head_sha === process.env.TESTED_SHA &&
-              run.status === "completed" &&
-              run.conclusion === "success" &&
-              ["pull_request", "push"].includes(run.event)
-            );
-            if (!passed) throw new Error("Refusing preview deploy: this exact commit has no successful CI run.");
-            console.log("CI verified for", process.env.TESTED_SHA);
-          '
+          for attempt in {1..30}; do
+            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${TESTED_SHA}&per_page=100" > runs.json
+            result="$(node --input-type=module -e '
+              import { readFileSync } from "node:fs";
+              const runs = JSON.parse(readFileSync("runs.json", "utf8")).workflow_runs || [];
+              const matching = runs.filter(run => run.head_sha === process.env.TESTED_SHA && ["push", "pull_request"].includes(run.event));
+              if (matching.some(run => run.status === "completed" && run.conclusion === "success")) { console.log("success"); process.exit(0); }
+              if (matching.some(run => run.status === "completed" && run.conclusion !== "success")) { console.log("failure"); process.exit(0); }
+              console.log("pending");
+            ')"
+            if [ "$result" = "success" ]; then
+              echo "CI verified for $TESTED_SHA"
+              exit 0
+            fi
+            if [ "$result" = "failure" ]; then
+              echo "CI failed for $TESTED_SHA; refusing preview deployment."
+              exit 1
+            fi
+            echo "Waiting for CI on $TESTED_SHA (attempt $attempt/30)..."
+            sleep 20
+          done
+          echo "Timed out waiting for CI; refusing preview deployment."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
