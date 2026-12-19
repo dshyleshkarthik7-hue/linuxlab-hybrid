@@ -49,7 +49,7 @@ The practice quiz is browser-local and is not treated as a credential.
 
 ## Free verified assessment and certificate
 
-The verified assessment is free. A signed-in user starts a server-created exam attempt. The server chooses and randomizes 30 questions from a curated Linux-foundations assessment bank, validates question IDs, distinct answer choices, and answer-leakage rules, stores the answer key in Upstash Redis, grades submitted answers server-side, and requires 80% to pass. The current assessment version is `linux-foundations-2.3`.
+The verified assessment is free. A signed-in user starts a server-created exam attempt. The server chooses and randomizes 30 questions from a curated Linux-foundations assessment bank, validates question IDs, distinct answer choices, and answer-leakage rules, stores the answer key in Upstash Redis, grades submitted answers server-side, and requires 80% to pass. The current assessment version is `linux-foundations-2.4`.
 
 A passing attempt creates a unique certificate ID and a server-signed record containing the exact score, percentage, issue date and assessment version. The public verification page checks the stored record and signature.
 
@@ -119,15 +119,11 @@ The repository uses strict TypeScript, reproducible npm installs, pinned CI acti
 
 ## AI-assisted curriculum production
 
-LinuxTerminal uses a **three-stage, free-tier-only pipeline** for command lessons, tutorials, and structured curriculum:
+LinuxTerminal uses a **three-stage, free-tier-only pipeline** for command lessons, tutorials, and structured curriculum. The default provider order for every role is **Gemini first, OpenRouter fallback**. The current Gemini default is `gemini-3.5-flash-lite` for generator, verifier, and final editor. If Gemini is unavailable and OpenRouter is configured, role-specific free-model fallbacks are used: Trinity Large Preview for generation, Trinity Mini for verification, and `openrouter/free` for final editing. Exact provider/model choices are recorded in each draft.
 
-1. **Generator:** Arcee Trinity Large Preview (`arcee-ai/trinity-large-preview:free`) via OpenRouter.
-2. **Verifier and repairer:** Arcee Trinity Mini (`arcee-ai/trinity-mini:free`) via OpenRouter.
-3. **Final editor:** Gemini 3.1 Flash-Lite via Google's free tier.
+The pipeline requires all three stages to succeed, validates the final schema, and leaves human review pending. It does not certify source URLs or command execution. It stops on exhausted quotas rather than intentionally calling paid models. Free access is rate-limited; see [the orchestration guide](docs/FREE_AI_CURRICULUM_STRATEGY.md).
 
-The pipeline records each resolved provider/model, requires all three stages to succeed, validates the final schema, and leaves human review pending. It stops on exhausted quotas instead of intentionally calling paid models. Free access is rate-limited, so full-catalog generation will take time; see [the orchestration guide](docs/FREE_AI_CURRICULUM_STRATEGY.md).
-
-Configure `OPENROUTER_API_KEY` and `GEMINI_API_KEY` as GitHub Actions secrets. Run **Actions → Curriculum Factory** with `target=pilot` and `provider=auto` before bulk generation. The pilot generates five command drafts and two tutorial drafts as artifacts. Review them using the measurable quality gates in the guide.
+Configure at least one of `GEMINI_API_KEY` or `OPENROUTER_API_KEY` as a GitHub Actions secret; configure both for automatic fallback. Run **Actions → Curriculum Factory** with `target=pilot` and `provider=auto` before bulk generation. The pilot generates five command and two tutorial drafts as artifacts. Review them using the measurable quality gates in the guide.
 
 - Draft up to 25 command records: `npm run factory:commands -- --start 0 --count 25`
 - Draft up to 10 tutorial records: `npm run factory:tutorials -- --start 0 --count 10`
