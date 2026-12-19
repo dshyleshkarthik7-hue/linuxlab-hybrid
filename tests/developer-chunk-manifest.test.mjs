@@ -14,8 +14,23 @@ for (const chunk of generated.chunks) assert.equal(chunk.sha256, createHash('sha
 await assert.rejects(() => buildChunkManifest(Readable.from([bytes]), { ...artifact, sha256: '0'.repeat(64) }, 8), /SHA-256 mismatch/);
 await assert.rejects(() => buildChunkManifest(Readable.from([bytes.subarray(0, 3)]), artifact, 8), /size mismatch/);
 const checkedIn = JSON.parse(await readFile('artifacts/developer-alpine-chunks.json', 'utf8'));
-assert.equal(checkedIn.sourceStatus, 'template-not-deployable');
-assert.ok(checkedIn.chunks.every(chunk => !/^[a-f0-9]{64}$/.test(chunk.sha256)), 'checked-in placeholder must not masquerade as verified chunk hashes');
+const pinnedManifest = JSON.parse(await readFile('artifacts/manifest.json', 'utf8'));
+const pinnedDeveloper = pinnedManifest.artifacts.find((item) => item.image === 'developer');
+assert.ok(pinnedDeveloper, 'pinned Developer Alpine artifact must exist');
+assert.equal(checkedIn.schemaVersion, 1);
+assert.equal(checkedIn.artifactSize, pinnedDeveloper.size);
+assert.equal(checkedIn.artifactSha256, pinnedDeveloper.sha256);
+assert.equal(checkedIn.chunkSize, 32 * 1024 * 1024);
+assert.ok(checkedIn.chunks.length > 0, 'generated manifest must contain chunks');
+let nextByte = 0;
+for (const [index, chunk] of checkedIn.chunks.entries()) {
+  assert.equal(chunk.index, index);
+  assert.equal(chunk.start, nextByte, 'chunks must be contiguous and non-overlapping');
+  assert.ok(chunk.end >= chunk.start, 'chunk end must not precede its start');
+  assert.match(chunk.sha256, /^[a-f0-9]{64}$/, 'every generated chunk must have a SHA-256 digest');
+  nextByte = chunk.end + 1;
+}
+assert.equal(nextByte, pinnedDeveloper.size, 'chunks must cover the complete pinned ISO');
 const worker = await readFile('cloudflare/iso-worker.ts', 'utf8');
 const workflow = await readFile('.github/workflows/deploy-cloudflare.yml', 'utf8');
 assert.match(worker, /developerChunkManifestReady/);
