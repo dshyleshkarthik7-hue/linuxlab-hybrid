@@ -19,5 +19,24 @@
         "period": 60
       }
     }
-  ]
+  ],
+  "env": {
+    "preview": {
+      "name": "linuxterminal-iso-preview",
+      "workers_dev": true,
+      "vars": {
+        "ENVIRONMENT": "preview"
+      },
+      "ratelimits": [
+        {
+          "name": "ISO_RATE_LIMITER",
+          "namespace_id": "2026121901",
+          "simple": {
+            "limit": 120,
+            "period": 60
+          }
+        }
+      ]
+    }
+  }
 }
