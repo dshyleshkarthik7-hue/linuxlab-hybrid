@@ -62,3 +62,24 @@ Implement a separate launch authorization flow:
 - Real Developer Alpine artifact bytes are not present in the repository checkout; chunk hashes cannot be generated from the source tree.
 - The requested one-launch-per-day policy needs an authenticated identity and separate durable authorization; the existing simple rate-limit binding is not sufficient.
 - No production routing change is safe until the artifact and backup paths pass digest-verified range tests.
+
+## Follow-up identity and enforcement inspection
+
+A source-level search of the current authentication flow found that the existing Tutor edge handler authenticates users by forwarding the Bearer token (or cookie) to Netlify Identity's `/.netlify/identity/user` endpoint and accepts the returned `user.id`. The browser obtains the JWT from `netlifyIdentity.currentUser().jwt()`. This confirms an application identity provider exists, but it does **not** establish that the Cloudflare Worker can safely verify those tokens independently.
+
+The ISO Worker currently:
+- does not read an Authorization header or session cookie;
+- does not authenticate a user;
+- does not bind a launch to a user ID;
+- does not issue or validate a download-session token; and
+- applies its IP-keyed request limiter before even checking the requested route or cache.
+
+Therefore the one-launch-per-day policy is not implemented today. A safe implementation still needs an explicit trust boundary. Acceptable options are (a) verify the existing identity JWT in the Worker using the provider's documented signing-key/JWKS and strict issuer/audience/expiry checks, or (b) call a trusted identity-verification endpoint and validate its response over HTTPS. Either approach must be paired with a durable atomic daily quota and a Worker-issued short-lived download token. Never trust a client-supplied user ID, an unsigned JWT payload, Origin, or IP as the account identity.
+
+No identity-verification secret/JWKS configuration, issuer/audience contract, or Durable Object namespace is currently declared in `cloudflare/wrangler.jsonc`. The present Worker config declares only the simple IP rate-limit binding. This is the specific integration blocker; it is not safe to invent a signing secret, issuer, audience, or production binding.
+
+The existing public ISO delivery contract and its tests also expect chunk requests to work without an authenticated session. A policy change must update the client, CORS preflight headers, cache-key/session handling, Worker tests, and rollout plan together. Do not partially add an auth check only to the manifest endpoint: the actual bytes endpoint must enforce the same session.
+
+## Decision
+
+Keep production behavior unchanged until the identity verification contract and Durable Object binding are deliberately configured and tested in preview. The current request limiter remains an abuse-control layer only; it must not be described as a per-user daily quota. No Netlify builds, deploys, or Agent Runner jobs are part of this work.
