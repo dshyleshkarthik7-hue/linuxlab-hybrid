@@ -57,7 +57,7 @@ assert.match(worker, /MAX_CHUNK_BYTES/);
 assert.match(worker, /crypto\.subtle\.digest\("SHA-256"/);
 assert.match(tutor, /durableLimit/);
 assert.match(tutor, /if \(!UPSTASH_URL \|\| !UPSTASH_TOKEN\) return \{ available: false, allowed: false \}/);
-assert.match(tutor, /Tutor provider is temporarily unavailable/);
+assert.match(tutor, /deterministicTutorAnswer/, 'Tutor must use the deterministic fallback when the provider is unavailable');
 assert.match(certificate, /constantTimeEqualHex/);
 assert.match(certificate, /CERTIFICATE_SIGNING_KEYS/);
 assert.match(certificate, /rateLimit\(/);

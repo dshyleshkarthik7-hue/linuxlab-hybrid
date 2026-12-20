@@ -13,9 +13,10 @@ assert.ok(questionValidation >= 0 && rateLimitCall > questionValidation, 'Tutor 
 const routerModel = 'Qwen/Qwen3-8B';
 assert.ok(tutor.includes(`const ROUTER_QWEN_MODEL = '${routerModel}'`), 'Tutor must pin the supported Hugging Face router model ID');
 assert.ok(certificate.includes(`const ROUTER_QWEN_MODEL = '${routerModel}'`), 'Certificate feedback must use the same supported Hugging Face router model ID');
-assert.match(tutor, /MODEL !== ROUTER_QWEN_MODEL/, 'Tutor must fail closed on an environment override mismatch');
+assert.match(tutor, /MODEL_ID_RE\.test\(MODEL\)/, 'Tutor must validate configurable model IDs');
+assert.match(tutor, /deterministicTutorAnswer/, 'Tutor must provide a deterministic fallback when the model is unavailable');
 assert.match(certificate, /CERTIFICATE_FEEDBACK_MODEL !== ROUTER_QWEN_MODEL/, 'Certificate feedback must fail closed on an environment override mismatch');
-assert.match(tutor, /return json\(\{ error: 'Tutor provider is temporarily unavailable\./, 'Tutor provider errors must return a non-success response');
+assert.match(tutor, /return fallback\(\)/, 'Tutor provider failures must return the deterministic teaching fallback');
 assert.match(certificate, /return json\(\{ error: 'AI study feedback is temporarily unavailable\./, 'Certificate feedback provider errors must fail closed');
 assert.match(certificate, /certificate_revocations_certificateId_unique|revocationIndexPromise/, 'Certificate revocation must use durable indexed storage');
 
@@ -73,10 +74,17 @@ assert.doesNotMatch(linux4Entry, /workers\.dev\/\?image=linux4/, 'Linux 4 must n
 console.log('Netlify/Cloudflare delivery contract passed');
 
 assert.match(tutor, /const MODEL_ID_RE =/);
-assert.match(tutor, /MODEL !== ROUTER_QWEN_MODEL/, 'environment overrides must not change the configured router model ID');
+assert.match(tutor, /MODEL_ID_RE\.test\(MODEL\)/, 'environment overrides must be validated as model IDs');
 assert.ok(tutor.includes("ROUTER_QWEN_MODEL = 'Qwen/Qwen3-8B'"), 'Tutor must use the standard Hugging Face router model ID');
-assert.match(tutor, /Tutor provider is temporarily unavailable[\s\S]*?503/, 'provider failures must not be disguised as successful 200 responses');
-assert.match(tutor, /Tutor provider request failed\. Please try again shortly\./, 'provider exceptions must be visible to callers');
+assert.match(tutor, /deterministicTutorAnswer/, 'provider failures must use the built-in deterministic tutor fallback');
+assert.match(tutor, /fallback\(\)/, 'provider exceptions must fall back to deterministic teaching guidance');
 
 assert.match(firmwareBuild, /asset\.size/);
 assert.match(firmwareBuild, /asset\.sha256/);
+
+const tutorFallback = await readFile(new URL('../netlify/edge-functions/tutor-fallback.mjs', import.meta.url), 'utf8');
+assert.match(tutor, /deterministicTutorAnswer/);
+assert.match(tutorFallback, /export function deterministicTutorAnswer/);
+assert.match(tutorFallback, /TOPIC_HINTS/);
+assert.match(tutorFallback, /man COMMAND/);
+console.log('Deterministic tutor fallback contract passed');
