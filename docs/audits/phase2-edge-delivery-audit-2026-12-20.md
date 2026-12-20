@@ -83,3 +83,33 @@ The existing public ISO delivery contract and its tests also expect chunk reques
 ## Decision
 
 Keep production behavior unchanged until the identity verification contract and Durable Object binding are deliberately configured and tested in preview. The current request limiter remains an abuse-control layer only; it must not be described as a per-user daily quota. No Netlify builds, deploys, or Agent Runner jobs are part of this work.
+
+## Live Cloudflare architecture recheck (2026-12-20)
+
+The Cloudflare API architecture diagrams were refreshed for both Workers:
+- Production `linuxterminal-iso` is deployed at 100% on one version, with route `linuxterminal.me/api/iso*`, workers.dev enabled, logs enabled, traces disabled, and the `ISO_RATE_LIMITER` resource binding. No Durable Object binding was discovered.
+- Preview `linuxterminal-iso-preview` is deployed at 100% on one version, has workers.dev enabled and its own `ISO_RATE_LIMITER` binding. No production custom route or Durable Object binding was discovered for the preview Worker.
+- This is deployed configuration discovery, not proof of request traffic, successful artifact downloads, or end-to-end VM boot.
+
+Cloudflare's current Rate Limiting binding documentation explicitly warns that simple rate-limit bindings are not strict globally coordinated counters; it recommends Durable Objects for strict limits. This reinforces the requirement not to repurpose the existing 120/min request limiter as a strict daily launch quota.
+
+## Phase 2 completion checklist
+
+| Requirement | Result |
+|---|---|
+| Production and preview Worker topology inspected | Complete (read-only) |
+| Existing request limiter behavior inspected | Complete (source-level) |
+| Authenticated identity trust boundary specified | Complete (design only) |
+| Daily quota Durable Object | Not implemented; no binding/class exists |
+| Signed session tokens for chunk transfer | Not implemented |
+| Worker unit/concurrency tests for quota | Not implemented |
+| Real Developer Alpine ISO verified against pinned digest | Blocked; full artifact bytes unavailable in repository/this execution |
+| 21 chunk SHA-256 values generated from verified ISO | Blocked; current manifest remains template |
+| Linux 4 / Alpine Virt / firmware end-to-end range tests | Not run |
+| Primary/backup routing changes | Not made; existing architecture retained |
+| Production Worker deployment | Not performed |
+| TLS/DNS/security settings changes | Not performed; no defect requiring a safe immediate change was established |
+
+## Phase 2 exit decision
+
+Phase 2 is **not complete**. The documentation/audit portion is complete and the current production setup remains unchanged. It would be unsafe to mark the requested delivery and daily quota work complete without (1) a verified identity JWT issuer/audience/JWKS contract, (2) a Durable Object binding and concurrency-tested quota implementation, (3) the exact Developer Alpine artifact bytes matching the pinned size and SHA-256, and (4) verified backup range delivery for every artifact. No placeholder hash, guessed identity setting, or production bypass is acceptable.
