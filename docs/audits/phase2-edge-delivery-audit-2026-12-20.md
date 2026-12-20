@@ -113,3 +113,40 @@ Cloudflare's current Rate Limiting binding documentation explicitly warns that s
 ## Phase 2 exit decision
 
 Phase 2 is **not complete**. The documentation/audit portion is complete and the current production setup remains unchanged. It would be unsafe to mark the requested delivery and daily quota work complete without (1) a verified identity JWT issuer/audience/JWKS contract, (2) a Durable Object binding and concurrency-tested quota implementation, (3) the exact Developer Alpine artifact bytes matching the pinned size and SHA-256, and (4) verified backup range delivery for every artifact. No placeholder hash, guessed identity setting, or production bypass is acceptable.
+
+## Correction: verified Developer Alpine artifact and Cloudflare preview (2026-12-20)
+
+The earlier statement that the real ISO bytes were unavailable and the checked-in placeholder was still the only available state is superseded by a successful GitHub Actions run on the separate PR #98 branch.
+
+Evidence:
+- Commit: `de114782f74e56ce029a8830657d50890e0d4d1a`
+- Workflow: `Deploy Cloudflare ISO Preview Worker`, run #9, run ID `50500124928`, conclusion `success`.
+- CI for the same commit: run #2602, run ID `50500124918`, conclusion `success`.
+- The workflow downloaded/streamed the pinned release artifact through `scripts/generate-iso-chunk-manifest.mjs` and logged: `Verified 691011584 bytes as 21 SHA-256 chunks`.
+- It validated all chunk digests, contiguous byte ranges, complete coverage of the pinned artifact size, and the whole-artifact SHA-256 contract.
+- `npm run test:iso-worker` and `npm run test:developer-chunk-manifest` passed.
+- It deployed only the isolated `linuxterminal-iso-preview` Worker, version `b7286e0a-a321-45ed-a325-42ec8b6955b6`.
+- A live request to the preview Worker's Developer Alpine manifest endpoint returned HTTP 200 and passed validation for 21 SHA-256 chunks.
+
+This preview workflow used GitHub Actions and Wrangler to deploy the Cloudflare preview Worker. It did not invoke Netlify build, deploy, or Agent Runner operations. Its HTTP probe supplied a Netlify Deploy Preview Origin header solely to exercise the Worker CORS allowlist; that is not a Netlify build or deployment.
+
+Important limitations:
+- The verified generated manifest was produced inside the workflow workspace and served by the isolated preview Worker. The checked-in source manifest remains a fail-closed template; this run does not publish real chunk hashes into the repository.
+- This verifies the preview manifest endpoint and its integrity metadata, not a full multi-range download of all 691 MiB, successful VM boot, or the Cloudflare backup path for Linux 4 and firmware.
+- The successful preview deploy belongs to PR #98's branch, not PR #103 or production main. Do not treat it as a production rollout.
+
+Updated checklist:
+| Requirement | Result |
+|---|---|
+| Developer Alpine source artifact size and whole-file digest verified by CI generator | Complete |
+| 21 chunk SHA-256 hashes generated and range coverage validated | Complete in workflow workspace |
+| Cloudflare preview Worker deployed | Complete |
+| Preview manifest endpoint returns valid 21-chunk manifest | Complete |
+| Checked-in manifest promoted from template | Not done |
+| Full chunk/range download and VM boot | Not verified |
+| Per-user daily launch authorization and signed sessions | Not implemented |
+| Durable Object quota and concurrency tests | Not implemented |
+| Linux 4 / Alpine Virt / firmware fallback tests | Not run |
+| Production Worker routing/deployment | Not changed |
+
+Phase 2 remains open due to the daily authorization/session work, full artifact transfer/boot tests, and remaining artifact fallback validation. Do not claim that Developer Alpine's entire delivery path is fully production-ready based solely on the manifest endpoint.
