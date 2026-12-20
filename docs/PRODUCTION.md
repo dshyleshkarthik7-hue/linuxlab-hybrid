@@ -52,7 +52,7 @@ Certificate records currently use a five-year MongoDB TTL index. This is an expl
 
 ## Production smoke test
 
-Set the GitHub Actions repository variable `PRODUCTION_BASE_URL` to the canonical deployed origin. This enables the production smoke test in CI instead of silently skipping it.
+The hourly production smoke monitor checks live application and ISO-worker behavior, including security headers, hostile-origin rejection, and artifact-integrity probes. Scheduled runs intentionally omit an expected commit SHA because the workflow checkout is not proof of what is currently deployed. For post-deployment provenance, manually dispatch the workflow with the exact deployed SHA.
 
 Before release, run:
 
