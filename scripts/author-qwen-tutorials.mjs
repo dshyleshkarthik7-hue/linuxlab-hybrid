@@ -55,13 +55,13 @@ for (const lesson of curriculum.lessons.slice(start, start + count)) {
 Existing lesson context (unverified): ${JSON.stringify({ id: lesson.id, track: lesson.track, topic: lesson.topic, title: lesson.title, objective: lesson.objective, explanation: lesson.explanation, workedExample: lesson.workedExample, expectedResult: lesson.expectedResult, exercise: lesson.exercise, knowledgeCheck: lesson.knowledgeCheck }).slice(0, 5000)}
 Existing draft lessons in this batch (avoid duplicating their objective, example, and exercise): ${JSON.stringify(existingDrafts).slice(0, 3500)}
 Requirements:
-- Preserve the topic and intended level. Provide a clear detailed explanation with prerequisite concepts, step-by-step reasoning, and common misconceptions.
-- Worked example must be safe and relevant; use temporary/example paths and read-only commands where possible. Never include destructive root commands, credentials, real network attacks, or commands that delete broad paths.
-- Explain expected behavior without pretending to have executed the example. Provide reproducible validation steps.
+- Preserve the assigned topic, learning objective, and intended level. Explain prerequisites, step-by-step reasoning, and topic-specific misconceptions. Do not claim an objective that the example does not teach.
+- Worked examples must be safe, relevant, and portable. Prefer POSIX-compatible inspection commands where possible; label Bash/GNU-specific syntax. Never include destructive root commands, credentials, real network attacks, or commands that delete broad paths. Do not hard-code architecture- or libc-specific paths such as an x86_64 glibc dynamic linker as if universal.
+- Explain expected behavior without pretending to have executed the example. Provide reproducible validation steps and state where output varies by distribution, shell, architecture, or libc. Do not directly execute a dynamic linker as a generic libc-version check.
 - Exercise must be a concrete hands-on task with clear completion criteria. Knowledge check must be a topic-specific question with its answer and rationale.
-- Sources are candidate references as {title,url}; prefer official Linux man pages, GNU/Bash docs, kernel docs, or authoritative project docs. Do not claim they were verified.
+- Sources are non-empty candidate references as {title,url}; prefer official Linux man pages, GNU/Bash docs, kernel docs, freedesktop specifications, or authoritative project docs. Match each source to a specific claim. Do not claim verification or fabricate URLs.
 - Keep /etc/os-release examples internally consistent: never pair ID=ubuntu with NAME="Fedora"; ID=ubuntu should use NAME="Ubuntu". The file is not systemd-exclusive.
-- Make this lesson meaningfully distinct from existing drafts: do not reuse the same central explanation, worked example, or exercise. Choose a different practical angle while preserving the assigned topic.
+- Make this lesson meaningfully distinct from existing drafts: do not reuse the same objective, central explanation, worked example, or exercise. Redesign overlapping lessons rather than changing only their titles.
 - No markdown fences. Every field must be a non-empty string except safetyNotes and sources which must be non-empty arrays. Make the content genuinely specific, not a generic reflection template.
 `;
   try {
@@ -73,7 +73,9 @@ Requirements:
         for (const key of ["title","objective","explanation","workedExample","expectedResult","exercise","knowledgeCheck"]) {
           if (typeof draft[key] !== "string" || !draft[key].trim()) throw new Error("Missing required field " + key);
         }
-        if (!Array.isArray(draft.safetyNotes) || !draft.safetyNotes.length || !Array.isArray(draft.sources) || !draft.sources.length) throw new Error("safetyNotes and candidate sources must be non-empty arrays");
+        if (!Array.isArray(draft.safetyNotes) || !draft.safetyNotes.length || draft.safetyNotes.some(x => typeof x !== "string" || !x.trim())) throw new Error("safetyNotes must be non-empty concrete strings");
+        if (!Array.isArray(draft.sources) || !draft.sources.length || draft.sources.some(x => !x || typeof x.title !== "string" || !x.title.trim() || typeof x.url !== "string" || !/^https:\/\//i.test(x.url))) throw new Error("candidate sources must be non-empty HTTPS title/url records");
+        if (/\/(?:lib|lib64)\/ld-linux(?:-[A-Za-z0-9_-]+)?\.so(?:\.[0-9]+)?/i.test(draft.workedExample + "\n" + draft.expectedResult)) throw new Error("hard-coded dynamic-linker path is architecture/libc-specific; use a portable explanation");
       },
       maxTokens: 3000
     });

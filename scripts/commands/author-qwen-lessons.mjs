@@ -50,13 +50,14 @@ Command identifier: ${command.name}
 Catalog category: ${command.category || "unknown"}
 Catalog summary (unverified context, do not treat as proof): ${String(command.summary || "").slice(0, 500)}
 Rules:
-- Explain what this exact command/program is, its typical use, arguments, exit status, and limitations.
-- Do not invent flags, output, environment support, or facts. If uncertain, say so in explanation and use empty arrays/strings.
-- examples is an array of objects: {command, expectedBehavior, testPlan}. No fake observed output. Avoid destructive actions, privilege escalation, network attacks, and commands that alter real user data.
-- implementationDifferences is an array of {implementation, notes}; distinguish GNU, BusyBox, BSD, or platform behavior only when you have a reason; use an uncertainty note instead of guessing.
+- Explain this exact command/program, its typical use, syntax, supported arguments, exit status, and limitations. Identify whether it is a shell builtin, external utility, or applet, and name the implementation/shell scope.
+- Keep every claim specific to this command. Do not pad with generic Linux explanations or reuse the same example pattern for unrelated commands.
+- Never invent flags, output, environment support, exit codes, or facts. If uncertain, explicitly qualify the claim and state what must be checked.
+- Provide at least two distinct safe, command-specific examples where meaningful. Each example is {command, expectedBehavior, testPlan}. Expected behavior is predicted, not observed; do not fabricate test evidence. Avoid destructive actions, privilege escalation, network attacks, and commands that alter real user data.
+- implementationDifferences is an array of {implementation, notes}; distinguish GNU, BusyBox, BSD, Alpine, and shell behavior only when supported. Do not imply optional utilities are installed by default. Use an uncertainty note instead of guessing.
 - For the tree utility, do not claim exit status 2 means a partial listing unless the target implementation manual explicitly says so. If the exact exit-status behavior is not verified, say it is implementation/version-specific and point to the matching tree(1) manual.
 - safetyNotes is an array of concrete cautions.
-- sources is an array of {title, url, accessedAt}; suggest only likely authoritative documentation URLs. These are unverified candidates, not evidence. accessedAt must be today's date if you know it, otherwise empty.
+- sources is a non-empty array of {title, url, accessedAt}; suggest only authoritative documentation for the exact implementation discussed. URLs remain unverified candidates, never evidence. Do not fabricate URLs. accessedAt must be today's date if you know it, otherwise empty.
 - No verification booleans or claims that examples have been executed. Keep explanations detailed and specific to the named command.
 `;
 async function askQwen(command) {
@@ -70,10 +71,12 @@ async function askQwen(command) {
 }
 function validateDraft(command, draft) {
   if (draft.name !== command.name) throw new Error("Model command identity mismatch: expected " + command.name);
-  for (const key of ["definition", "explanation", "syntax"]) if (typeof draft[key] !== "string") throw new Error(command.name + ": " + key + " must be a string.");
+  for (const key of ["definition", "explanation", "syntax"]) if (typeof draft[key] !== "string" || !draft[key].trim()) throw new Error(command.name + ": " + key + " must be a string.");
   for (const key of ["examples", "implementationDifferences", "safetyNotes", "sources"]) if (!Array.isArray(draft[key])) throw new Error(command.name + ": " + key + " must be an array.");
-  if (draft.examples.some((x) => !x || typeof x.command !== "string" || typeof x.expectedBehavior !== "string" || typeof x.testPlan !== "string")) throw new Error(command.name + ": malformed example.");
-  if (draft.sources.some((x) => !x || typeof x.title !== "string" || typeof x.url !== "string")) throw new Error(command.name + ": malformed source candidate.");
+  if (draft.examples.length < 2) throw new Error(command.name + ": at least two distinct examples are required.");
+  if (draft.examples.some((x) => !x || typeof x.command !== "string" || !x.command.trim() || typeof x.expectedBehavior !== "string" || !x.expectedBehavior.trim() || typeof x.testPlan !== "string" || !x.testPlan.trim())) throw new Error(command.name + ": malformed example.");
+  if (!draft.safetyNotes.length || draft.safetyNotes.some((x) => typeof x !== "string" || !x.trim())) throw new Error(command.name + ": concrete safety notes are required.");
+  if (!draft.sources.length || draft.sources.some((x) => !x || typeof x.title !== "string" || !x.title.trim() || typeof x.url !== "string" || !/^https:\/\//i.test(x.url))) throw new Error(command.name + ": non-empty HTTPS source candidates are required.");
 }
 let written = 0;
 let slice;

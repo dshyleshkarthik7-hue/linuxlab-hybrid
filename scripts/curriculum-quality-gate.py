@@ -73,6 +73,8 @@ def find_factual_red_flags(text, kind, filename):
     flags = []
     if re.search(r"\bID\s*=\s*['\"]?ubuntu\b", text, re.I) and re.search(r"\bNAME\s*=\s*['\"]Fedora['\"]", text, re.I):
         flags.append("contradictory os-release example: ID=ubuntu paired with NAME=Fedora")
+    if kind == "tutorial" and re.search(r"/(?:lib|lib64)/ld-linux(?:-[A-Za-z0-9_-]+)?\.so(?:\.[0-9]+)?", text, re.I):
+        flags.append("hard-coded glibc dynamic-linker path is architecture/libc-specific; replace it with a portable, qualified inspection example")
     if kind == "command" and filename == "tree.json" and re.search(
         r"exit status.{0,100}2.{0,100}(some|files).{0,40}(listed|printed)", text, re.I | re.S
     ):
@@ -92,6 +94,10 @@ def validate_record(kind, obj, file):
             if not isinstance(obj.get(key), list):
                 issues.append("required array missing or invalid: " + key)
         examples = obj.get("examples", [])
+        if isinstance(examples, list) and len(examples) < 2:
+            issues.append("at least two command-specific examples are required")
+        if isinstance(obj.get("sources"), list) and not obj["sources"]:
+            issues.append("at least one candidate source is required")
         for i, example in enumerate(examples if isinstance(examples, list) else []):
             if not isinstance(example, dict) or any(not isinstance(example.get(k), str) or not example[k].strip() for k in ("command", "expectedBehavior", "testPlan")):
                 issues.append(f"malformed example at index {i}")
@@ -114,19 +120,31 @@ def validate_record(kind, obj, file):
                 if not isinstance(content.get(key), str) or len(content[key].strip()) < 25:
                     issues.append("missing or shallow content field: " + key)
             steps = content.get("steps")
-            if not isinstance(steps, list) or len(steps) < 3:
-                issues.append("content steps must contain at least three steps")
+            if not isinstance(steps, list) or len(steps) < 3 or any(not isinstance(step, str) or len(step.strip()) < 12 for step in steps):
+                issues.append("content steps must contain at least three substantive string steps")
             quiz = content.get("quiz")
             if not isinstance(quiz, list):
                 issues.append("content quiz must be an array")
             else:
                 if len(quiz) < 5:
                     issues.append("content quiz must contain at least five questions")
+                if len(quiz) > 5:
+                    issues.append("content quiz must contain no more than five questions")
                 # Validate every supplied question even when the quiz is too short.
                 # Otherwise a malformed answer key can hide behind the length error.
+                seen_questions = set()
                 for i, q in enumerate(quiz):
-                    if not isinstance(q, dict) or not isinstance(q.get("question"), str) or not q["question"].strip() or not isinstance(q.get("options"), list) or len(q["options"]) < 3 or any(not isinstance(option, str) or not option.strip() for option in q["options"]) or not isinstance(q.get("answerIndex"), int) or isinstance(q.get("answerIndex"), bool) or q["answerIndex"] < 0 or q["answerIndex"] >= len(q["options"]) or not isinstance(q.get("explanation"), str) or not q["explanation"].strip():
+                    malformed = not isinstance(q, dict) or not isinstance(q.get("question"), str) or len(q["question"].strip()) < 12 or not isinstance(q.get("options"), list) or len(q["options"]) < 3 or len(q["options"]) > 5 or any(not isinstance(option, str) or len(option.strip()) < 2 for option in q["options"]) or not isinstance(q.get("answerIndex"), int) or isinstance(q.get("answerIndex"), bool) or q["answerIndex"] < 0 or q["answerIndex"] >= len(q["options"]) or not isinstance(q.get("explanation"), str) or len(q["explanation"].strip()) < 12
+                    if malformed:
                         issues.append(f"malformed quiz question at index {i}")
+                        continue
+                    normalized_question = re.sub(r"\s+", " ", q["question"].strip().casefold())
+                    if normalized_question in seen_questions:
+                        issues.append(f"duplicate quiz question at index {i}")
+                    seen_questions.add(normalized_question)
+                    normalized_options = [re.sub(r"\s+", " ", option.strip().casefold()) for option in q["options"]]
+                    if len(set(normalized_options)) != len(normalized_options):
+                        issues.append(f"duplicate quiz options at index {i}")
             sources = content.get("sources", [])
             safety = content.get("safetyNotes", [])
             if not isinstance(safety, list) or not safety:
@@ -140,7 +158,7 @@ def validate_record(kind, obj, file):
             if not isinstance(title, str) or not title.strip():
                 issues.append(f"source {i} has no title")
             if not isinstance(url, str) or not re.match(r"^https://[A-Za-z0-9.-]+(?::[0-9]+)?(?:/[^\s]*)?$", url):
-                warnings.append(f"source {i} URL is malformed or not HTTPS")
+                issues.append(f"source {i} URL is malformed or not HTTPS")
     return issues, warnings
 
 def audit_dir(kind, directory, expected_items):
@@ -173,8 +191,9 @@ def audit_dir(kind, directory, expected_items):
         if normalized:
             hashes[hashlib.sha256(normalized.encode()).hexdigest()].append(file.name)
         status = obj.get("status", "")
-        human_review = (obj.get("humanReview") in ("approved", "reviewed") or obj.get("reviewStatus") == "reviewed" or (isinstance(obj.get("verification"), dict) and obj["verification"].get("humanReviewed") is True))
-        source_verified = obj.get("sourceVerification") == "verified" or obj.get("verification", {}).get("provenanceVerified") is True
+        verification = obj.get("verification") if isinstance(obj.get("verification"), dict) else {}
+        human_review = (obj.get("humanReview") in ("approved", "reviewed") or obj.get("reviewStatus") == "reviewed" or verification.get("humanReviewed") is True)
+        source_verified = obj.get("sourceVerification") == "verified" or verification.get("provenanceVerified") is True
         execution_verified = obj.get("executionVerification") == "passed" or obj.get("exampleExecutionStatus") == "passed"
         entries.append({"file": file.name, "status": status, "humanReviewed": human_review,
                         "sourceVerified": source_verified, "executionVerified": execution_verified,
@@ -223,7 +242,7 @@ def audit_dir(kind, directory, expected_items):
                          "groups": ml["nearDuplicatePairs"][:100], "groupCount": len(ml["nearDuplicatePairs"])})
     return {
         "inventory": expected_items, "draftFiles": len(entries),
-        "coveragePercent": round(100 * len(entries) / expected_items, 2) if expected_items else 100,
+        "coveragePercent": round(100 * len(entries) / expected_items, 2) if expected_items else None,
         "humanReviewed": sum(x["humanReviewed"] for x in entries),
         "sourceVerified": sum(x["sourceVerified"] for x in entries),
         "executionVerified": sum(x["executionVerified"] for x in entries),
@@ -275,12 +294,16 @@ def main():
     found_names = {p.name for p in command_dir.glob("*.json")} if command_dir.exists() else set()
     command_audit["missingDrafts"] = sorted(expected_names - found_names)
     command_audit["unexpectedDrafts"] = sorted(found_names - expected_names)
+    command_audit["matchedDrafts"] = len(expected_names & found_names)
+    command_audit["coveragePercent"] = round(100 * command_audit["matchedDrafts"] / len(expected_names), 2) if expected_names else None
 
     tutorial_audit = audit_dir("tutorial", tutorial_dir, len(expected_lessons))
     expected_tutorial_names = {str(x.get("id", "")) + ".json" for x in expected_lessons}
     found_tutorial_names = {p.name for p in tutorial_dir.glob("*.json")} if tutorial_dir.exists() else set()
     tutorial_audit["missingDrafts"] = sorted(expected_tutorial_names - found_tutorial_names)
     tutorial_audit["unexpectedDrafts"] = sorted(found_tutorial_names - expected_tutorial_names)
+    tutorial_audit["matchedDrafts"] = len(expected_tutorial_names & found_tutorial_names)
+    tutorial_audit["coveragePercent"] = round(100 * tutorial_audit["matchedDrafts"] / len(expected_tutorial_names), 2) if expected_tutorial_names else None
 
     # The current pilot exercises commands and tutorials only, not structured curriculum.
     curriculum_expected = [] if args.pilot_label else lessons
@@ -289,6 +312,10 @@ def main():
     found_curriculum_names = {p.name for p in curriculum_dir.glob("*.json")} if curriculum_dir.exists() else set()
     curriculum_audit["missingDrafts"] = sorted(expected_curriculum_names - found_curriculum_names)
     curriculum_audit["unexpectedDrafts"] = sorted(found_curriculum_names - expected_curriculum_names)
+    curriculum_audit["matchedDrafts"] = len(expected_curriculum_names & found_curriculum_names)
+    curriculum_audit["coveragePercent"] = round(100 * curriculum_audit["matchedDrafts"] / len(expected_curriculum_names), 2) if expected_curriculum_names else None
+    if not expected_curriculum_names:
+        curriculum_audit["notApplicable"] = True
 
     report = {
         "schemaVersion": 1,
