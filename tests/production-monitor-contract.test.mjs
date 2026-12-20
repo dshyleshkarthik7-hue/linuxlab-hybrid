@@ -5,9 +5,15 @@ const workflow = await readFile(new URL('../.github/workflows/production-smoke.y
 const smoke = await readFile(new URL('./production-smoke.mjs', import.meta.url), 'utf8');
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
-assert.match(workflow, /EXPECTED_DEPLOY_SHA:\s*\$\{\{\s*inputs\.expected_deploy_sha\s*\|\|\s*github\.sha\s*\}\}/,
-  'scheduled and manual production smoke must verify commit provenance by default');
-assert.match(smoke, /build-info\.json/, 'production smoke must check deployed build metadata');
+assert.match(workflow, /workflow_dispatch:/,
+  'production smoke must support manual post-deployment verification');
+assert.match(workflow, /^\s*schedule:/m,
+  'hourly production smoke monitoring must remain enabled');
+assert.match(workflow, /EXPECTED_DEPLOY_SHA:\s*\$\{\{\s*inputs\.expected_deploy_sha\s*\}\}/,
+  'manual runs must pass through an explicitly supplied deployed SHA when provided');
+assert.match(workflow, /required:\s*false/,
+  'manual SHA input must be optional so scheduled runs do not compare against the workflow checkout');
+assert.match(smoke, /build-info\.json/, 'production smoke must check deployed build metadata when an expected SHA is supplied');
 assert.match(smoke, /chunkManifestResponse/, 'production smoke must fetch the live Developer Alpine chunk manifest');
 assert.match(smoke, /live chunk manifest must pin the trusted release digest/);
 assert.match(smoke, /real SHA-256 digest/, 'production smoke must reject placeholder chunk hashes');
