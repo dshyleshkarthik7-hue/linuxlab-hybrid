@@ -39,7 +39,7 @@
     "test:real-guest-firmware-proxy": "node tests/real-guest-firmware-proxy.test.mjs",
     "test:coverage": "node tests/coverage-threshold.mjs",
     "test:security": "npm audit --audit-level=high && node tests/dompurify-security.test.mjs",
-    "test:ci": "npm run typecheck:server && npm run typecheck:functions && npm run test:config && npm run test:shared-nav && npm run test:progress-snapshot && npm run test:production-preflight-contract && npm run test:production-monitor-contract && npm run test:certificate-question-quality && npm run test:phase2-learning && npm run test:learning-graph && npm run test:research-publication-policy && npm run test:phase3-readiness && npm run test:curriculum-factory && npm run test:command-lesson-schema && npm run test:ai-provider && npm run test:ai-orchestrator && npm run test && npm run test:coverage && npm run test:security && npm run test:build-gate && npm run test:profile-boot && npm run test:browser-gate && npm run test:netlify-edge && npm run test:phase2-seo && npm run test:real-guest-firmware-proxy && npm run test:lesson-evidence && npm run audit:command-evidence && npm run audit:curriculum",
+    "test:ci": "npm run typecheck:server && npm run typecheck:functions && npm run test:config && npm run test:shared-nav && npm run test:progress-snapshot && npm run test:production-preflight-contract && npm run test:production-monitor-contract && npm run test:certificate-question-quality && npm run test:phase2-learning && npm run test:learning-graph && npm run test:research-publication-policy && npm run test:phase3-readiness && npm run test:curriculum-factory && npm run test:command-lesson-schema && npm run test:ai-provider && npm run test:ai-orchestrator && npm run test && npm run test:coverage && npm run test:security && npm run test:build-gate && npm run test:profile-boot && npm run test:browser-gate && npm run test:netlify-edge && npm run test:tutor-fallback && npm run test:phase2-seo && npm run test:real-guest-firmware-proxy && npm run test:lesson-evidence && npm run audit:command-evidence && npm run audit:curriculum",
     "lint": "tsc --noEmit && node tests/security-static.test.mjs",
     "build:iso": "node scripts/check-lfs-assets.mjs --iso && node ./iso-builder/build-iso.mjs",
     "build:all": "npm run build && npm run build:iso",
@@ -109,7 +109,8 @@
     "test:production-monitor-contract": "node tests/production-monitor-contract.test.mjs",
     "test:command-lesson-schema": "node tests/command-lesson-schema.test.mjs",
     "test:learning-graph": "node scripts/build-learning-graph.mjs && node tests/learning-graph.test.mjs",
-    "test:research-publication-policy": "node tests/research-publication-policy.test.mjs"
+    "test:research-publication-policy": "node tests/research-publication-policy.test.mjs",
+    "test:tutor-fallback": "node tests/tutor-fallback.test.mjs"
   },
   "dependencies": {
     "monaco-editor": "0.58.0",
