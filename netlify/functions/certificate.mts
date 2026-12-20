@@ -206,6 +206,14 @@ async function rateLimit(key: string, limit: number, windowSeconds: number) {
   return Number(count) <= limit;
 }
 
+async function slidingWindowRateLimit(key: string, limit: number, windowSeconds: number) {
+  const now = Date.now();
+  const member = `${now}:${crypto.randomUUID()}`;
+  const script = 'redis.call("ZREMRANGEBYSCORE",KEYS[1],"-inf",ARGV[1]-ARGV[2]); local n=redis.call("ZCARD",KEYS[1]); if n>=tonumber(ARGV[3]) then return 0 end; redis.call("ZADD",KEYS[1],ARGV[1],ARGV[4]); redis.call("EXPIRE",KEYS[1],ARGV[5]); return 1';
+  const allowed = await redis(['EVAL', script, '1', key, String(now), String(windowSeconds * 1000), String(limit), member, String(windowSeconds)]);
+  return Number(allowed) === 1;
+}
+
 function constantTimeEqualHex(left: unknown, right: unknown): boolean {
   if (typeof left !== 'string' || typeof right !== 'string' || left.length !== right.length) return false;
   let difference = 0;
@@ -266,7 +274,7 @@ async function start(user: User, request: Request) {
   if (!(await rateLimit(`linuxterminal:rate:exam-start:user:${safe(String(user.id))}`, 5, 3600))) {
     return json({ error: 'Too many exam starts. Please try again later.' }, 429);
   }
-  if (!(await rateLimit(`linuxterminal:rate:exam-start:daily:${safe(String(user.id))}`, 3, 86400))) {
+  if (!(await slidingWindowRateLimit(`linuxterminal:rate:exam-start:daily:${safe(String(user.id))}`, 3, 86400))) {
     return json({ error: 'Daily assessment start limit reached. Please try again after the 24-hour window.' }, 429);
   }
 
