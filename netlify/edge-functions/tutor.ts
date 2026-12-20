@@ -1,3 +1,4 @@
+import { deterministicTutorAnswer } from "./tutor-fallback.js";
 const ROUTER_QWEN_MODEL = 'Qwen/Qwen3-8B';
 const MODEL = Netlify.env.get('HF_MODEL') || ROUTER_QWEN_MODEL;
 const MODEL_ID_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?::[A-Za-z0-9_.-]+)?$/i;
@@ -204,9 +205,10 @@ export default async (request: Request, context: unknown) => {
   const contextText = readText(body.context, MAX_CONTEXT_CHARS);
   if (!question) return json({ error: 'Question is required.' }, 400, origin);
 
-  if (!MODEL_ID_RE.test(MODEL) || MODEL !== ROUTER_QWEN_MODEL) return json({ error: 'Tutor model configuration is invalid. The supported router model ID is required.' }, 503, origin, { 'retry-after': '60' });
   const token = Netlify.env.get('HF_TOKEN');
-  if (!token) return json({ error: 'Tutor provider is not configured. Please try again later.' }, 503, origin, { 'retry-after': '60' });
+  const fallback = () => json({ answer: deterministicTutorAnswer(question), model: 'deterministic-linux-fallback', provider: 'built-in', outputFormat: 'plain-text', fallback: true }, 200, origin);
+  if (!MODEL_ID_RE.test(MODEL)) return fallback();
+  if (!token) return fallback();
 
   const ip = trustedClientKey(context);
   if (!ip) return json({ error: 'Unable to establish a trusted client identity.' }, 503, origin);
@@ -228,7 +230,7 @@ export default async (request: Request, context: unknown) => {
     question + '\n/no_think',
   ].join('\n');
 
-  if (await circuitOpen()) return json({ error: 'Tutor provider is temporarily unavailable. Please try again shortly.' }, 503, origin, { 'retry-after': String(CIRCUIT_OPEN_SECONDS) });
+  if (await circuitOpen()) return fallback();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -247,18 +249,18 @@ export default async (request: Request, context: unknown) => {
         stream: false,
       }),
     });
-    if (!response.ok) { await recordCircuitFailure(); return json({ error: 'Tutor provider is temporarily unavailable. Please try again shortly.' }, 503, origin, { 'retry-after': '30' }); }
+    if (!response.ok) { await recordCircuitFailure(); return fallback(); }
     const data: unknown = await response.json();
     const answer = (data as HuggingFaceResponse)?.choices?.[0]?.message?.content;
-    if (typeof answer !== 'string' || !answer.trim()) { await recordCircuitFailure(); return json({ error: 'Tutor provider returned an invalid response. Please try again shortly.' }, 503, origin, { 'retry-after': '30' }); }
+    if (typeof answer !== 'string' || !answer.trim()) { await recordCircuitFailure(); return fallback(); }
     await recordCircuitSuccess();
     const safeAnswer = answer.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, '').replace(/<\/?think>/gi, '').replace(CONTROL_CHARS, '').trim().slice(0, MAX_OUTPUT_CHARS);
-    if (!safeAnswer) return json({ error: 'Tutor provider returned an empty response.' }, 503, origin);
+    if (!safeAnswer) return fallback();
     return json({ answer: safeAnswer, model: MODEL, provider: 'huggingface-router', outputFormat: 'plain-text' }, 200, origin);
   } catch (error) {
     await recordCircuitFailure();
     console.error('Tutor request failed', error instanceof Error ? error.message : String(error));
-    return json({ error: 'Tutor provider request failed. Please try again shortly.' }, 503, origin, { 'retry-after': '30' });
+    return fallback();
   } finally {
     clearTimeout(timeout);
   }
