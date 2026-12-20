@@ -81,3 +81,10 @@ assert.match(tutor, /fallback\(\)/, 'provider exceptions must fall back to deter
 
 assert.match(firmwareBuild, /asset\.size/);
 assert.match(firmwareBuild, /asset\.sha256/);
+
+const tutorFallback = await readFile(new URL('../netlify/edge-functions/tutor-fallback.mjs', import.meta.url), 'utf8');
+assert.match(tutor, /deterministicTutorAnswer/);
+assert.match(tutorFallback, /export function deterministicTutorAnswer/);
+assert.match(tutorFallback, /TOPIC_HINTS/);
+assert.match(tutorFallback, /man COMMAND/);
+console.log('Deterministic tutor fallback contract passed');
