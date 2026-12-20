@@ -109,6 +109,9 @@ assert.match(csp, /indent\(security \+ '\\nReporting-Endpoints/,
 
 const tutorSource = await readFile('netlify/edge-functions/tutor.ts', 'utf8');
 assert.doesNotMatch(tutorSource, /model: 'local-fallback'/, 'Tutor must not disguise a missing or failed provider as a successful response');
+assert.match(tutorSource, /buildDeterministicTutorFallback/);
+assert.match(tutorSource, /fallback: true/);
+assert.match(tutorSource, /isValidTutorModelId/);
 assert.match(tutorSource, /return json\(\{ error: 'Tutor provider is temporarily unavailable/);
 
 const isoWorker = await readFile('cloudflare/iso-worker.ts', 'utf8');
