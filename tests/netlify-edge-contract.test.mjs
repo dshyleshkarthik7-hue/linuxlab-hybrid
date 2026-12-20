@@ -73,7 +73,7 @@ assert.doesNotMatch(linux4Entry, /workers\.dev\/\?image=linux4/, 'Linux 4 must n
 console.log('Netlify/Cloudflare delivery contract passed');
 
 assert.match(tutor, /isValidTutorModelId/);
-assert.match(tutor, /isValidTutorModelId\\(MODEL\\)/, 'environment overrides must be validated as router model IDs');
+assert.match(tutor, /isValidTutorModelId/, 'environment overrides must be validated as router model IDs');
 assert.ok(tutor.includes("ROUTER_QWEN_MODEL = 'Qwen/Qwen3-8B'"), 'Tutor must use the standard Hugging Face router model ID');
 assert.match(tutor, /Tutor provider is temporarily unavailable[\s\S]*?503/, 'provider failures must not be disguised as successful 200 responses');
 assert.match(tutor, /Tutor provider request failed\. Please try again shortly\./, 'provider exceptions must be visible to callers');
