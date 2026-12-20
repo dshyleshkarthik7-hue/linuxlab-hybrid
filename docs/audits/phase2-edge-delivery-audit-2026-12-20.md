@@ -168,3 +168,47 @@ Implementation contract for the next PR:
 - Keep production routes unchanged until preview tests pass and the full image transfer/boot is verified.
 
 No Durable Object namespace, JWT secret, issuer/audience setting, or production deployment was created or changed during this audit.
+
+
+## Free-tier-only implementation decision (2026-12-20)
+
+The free-tier comparison was rechecked against Cloudflare's current documentation. This replaces the earlier blanket caution that a Durable Object necessarily requires paid infrastructure.
+
+### Options checked
+
+| Option | Free-tier fit | Correctness for a strict daily per-user quota | Decision |
+|---|---|---|---|
+| SQLite-backed Durable Object, one object per verified user | Available on Workers Free; Free-plan limits apply. SQLite storage on Workers Free is not charged; operations may fail after included limits are exceeded. | Strongly consistent, serialized per-object state; supports atomic per-user reservation and idempotency. | **Preferred free-tier design**, subject to confirming the Cloudflare account is actually on Workers Free and accepting fail-closed behavior at quota exhaustion. |
+| Cloudflare D1 | Workers Free includes 5M rows read/day, 100K rows written/day, 5 GB total storage, and 10 databases. | SQL transactions/batch can enforce uniqueness, but a shared database centralizes writes and daily limits across all users. | Viable alternative if an existing free D1 database is already provisioned; none is bound to this Worker. Do not create another database before checking account usage. |
+| Workers Rate Limiting binding | Existing binding already configured. | Not a strict globally coordinated daily counter; counts every chunk/firmware request and is IP-keyed. | Keep as abuse protection only; never use for one launch/day. |
+| Workers KV | Free-tier option. | Eventual consistency and no atomic compare-and-set reservation guarantee. | Reject for strict quota enforcement. |
+| Existing Upstash limiter in Tutor edge function | External service; repository only proves URL/token env vars are required, not the account's plan or remaining free allowance. It runs in the existing Netlify edge function, not this Worker. | Lua script is atomic within Redis, but no verified cost/plan or Worker-side integration. | Do not introduce as a dependency or use it to bypass the no-Netlify constraint. |
+
+Cloudflare's published Workers Free limits for SQLite-backed Durable Objects are 5 million rows read/day, 100,000 rows written/day, and 5 GB total stored data; daily limits reset at 00:00 UTC. Free-plan operations can fail when a limit is exceeded rather than automatically upgrading or charging. Cloudflare states Workers Free can use SQLite-backed Durable Objects; legacy KV-backed Durable Objects are not available to new Free-plan namespaces. D1 has the same row/storage ceilings, plus a maximum of 10 databases. D1 free-tier daily limits have been actively enforced since 2026-09-01. Review usage before depending on either service.
+
+### Selected architecture under the strict free-only constraint
+
+1. Use a SQLite-backed Durable Object namespace on Workers Free only; one object per privacy-preserving hash of the cryptographically verified account subject. No paid-plan upgrade, R2, Queues, paid KV, external Redis, or paid third-party service.
+2. Add a small per-user table keyed by UTC day and idempotency key. Reserve the daily slot atomically in the object; do not make a global singleton.
+3. If Free-plan read/write/compute limits are hit, return a controlled 503/429 and do not bypass the daily cap. Keep the existing IP request limiter separate.
+4. Mint a short-lived MAC-protected session only after the reservation succeeds. Bind it to the verified subject, artifact digest/version, UTC reservation day, and expiry. Reuse that session across manifest and all chunk requests. Never put bearer credentials in query strings or shared cache keys.
+5. Do not enable production routing or change existing delivery behavior until identity verification, concurrency, expiry, UTC rollover, cache isolation, and artifact transfer tests pass.
+
+### Remaining hard blocker — identity verification
+
+The repository's current Tutor handler calls `/.netlify/identity/user` with the browser's Bearer token/cookie and trusts the returned `user.id`. The ISO Worker has no such verification path, no JWT verification key/JWKS, no issuer/audience configuration, and no user identity binding. This repository evidence does not provide a safe way for the Cloudflare Worker to independently verify a learner. Do not decode an unverified JWT, accept a client-supplied user ID, or trust Origin/IP as identity. Because the requested scope excludes Netlify operations, do not add a Netlify call from the Worker as a workaround.
+
+Before writing the enforcement code, the owner must supply/confirm a verifier contract that can be validated entirely within the Cloudflare Worker (issuer, audience, signing algorithm, key/JWKS URL and rotation behavior, immutable subject claim, and revocation/session policy), or authorize a different non-Netlify identity-verification service that is already available at no cost. No credential or verifier contract was found in repository configuration. The account's Cloudflare plan and current quota usage are also not visible from the Worker architecture inspection; do not assume they are Free just because this task requires Free.
+
+### Phase 2 status after free-tier review
+
+- Free-tier comparison and implementation choice: complete.
+- Existing production/preview Worker topology and request limiter review: complete (read-only).
+- Verified Developer Alpine manifest generation in isolated preview workflow: complete as documented above.
+- User identity verification contract: blocked.
+- SQLite Durable Object implementation and concurrency tests: not implemented (blocked by identity contract and unconfirmed account plan/usage).
+- Full artifact range download, VM boot, Linux 4/Virt/firmware fallback verification: not completed.
+- Production route/config/deployment changes: none.
+- Netlify builds/deploys/Agent Runner: none.
+
+**Phase 2 remains open.** The free-tier design is now selected, but implementing daily enforcement without a verifiable identity would create a false security boundary. No paid service or production resource has been created.
