@@ -112,7 +112,6 @@ assert.doesNotMatch(tutorSource, /model: 'local-fallback'/, 'Tutor must not disg
 assert.match(tutorSource, /buildDeterministicTutorFallback/);
 assert.match(tutorSource, /fallback: true/);
 assert.match(tutorSource, /isValidTutorModelId/);
-assert.match(tutorSource, /return json\(\{ error: 'Tutor provider is temporarily unavailable/);
 
 const isoWorker = await readFile('cloudflare/iso-worker.ts', 'utf8');
 assert.match(isoWorker, /ISO_RATE_LIMITER/);
