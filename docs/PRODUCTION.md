@@ -9,7 +9,7 @@ Configure these in **Netlify → Project configuration → Environment variables
 | Variable | Value |
 |---|---|
 | `HF_TOKEN` | Your Hugging Face token with only the access required for the selected inference provider |
-| `HF_MODEL` | `Qwen/Qwen3-8B@b968826d9c46dd6066d109eabc6255188de91218` |
+| `HF_MODEL` | Optional Hugging Face router model ID, e.g. `Qwen/Qwen3-8B` (defaults to `Qwen/Qwen3-8B`) |
 | `UPSTASH_REDIS_REST_URL` | Your Upstash Redis REST endpoint |
 | `UPSTASH_REDIS_REST_TOKEN` | Your Upstash Redis REST token |
 | `TUTOR_ALLOWED_ORIGINS` | Exact production origins, for example `https://linuxterminal.me` |
@@ -20,11 +20,11 @@ Tutor intentionally fails closed with HTTP 503 when distributed rate limiting is
 
 ## Hugging Face Tutor
 
-The Tutor calls Hugging Face's OpenAI-compatible router from the Netlify Edge Function. The default model is `Qwen/Qwen3-8B@b968826d9c46dd6066d109eabc6255188de91218`; set `HF_MODEL` explicitly in production so the deployed model choice is visible in configuration.
+The Tutor calls Hugging Face's OpenAI-compatible router from the Netlify Edge Function. `HF_MODEL` accepts a syntactically valid router model ID (`namespace/model`, optionally with a provider suffix) and defaults to `Qwen/Qwen3-8B`. Invalid IDs are not sent to the provider.
 
 The browser never calls Hugging Face directly. High-volume ISO and firmware delivery is handled by the Cloudflare worker rather than Netlify. Tutor requests require Netlify Identity authentication, use bounded request/context sizes, and apply distributed user+IP rate limiting before calling the model provider.
 
-If the provider is unavailable, Tutor returns a small rule-based teaching fallback. This keeps the learning feature useful without exposing the provider token.
+If the provider is unavailable, Tutor returns deterministic, safe troubleshooting guidance with `provider: deterministic-fallback`. It does not pretend to answer command-specific questions or claim that commands were executed. Authentication and Upstash rate limiting still apply before fallback responses.
 
 ## Upstash rate limiting
 
@@ -71,7 +71,7 @@ Then manually verify:
 - A signed-in user can open Tutor.
 - An unauthenticated Tutor request receives `401`.
 - A configured production origin succeeds and an unexpected origin is rejected.
-- Tutor returns a model answer with `model: Qwen/Qwen3-8B@b968826d9c46dd6066d109eabc6255188de91218` when the provider is healthy.
+- Tutor returns a model answer with the configured `HF_MODEL` (or `Qwen/Qwen3-8B` by default) when the provider is healthy.
 - Tutor returns the guided fallback if the provider is unavailable.
 - After the rate limit is reached, Tutor returns `429` with `Retry-After: 60`.
 - Removing the Upstash variables causes Tutor to fail closed with `503`.
