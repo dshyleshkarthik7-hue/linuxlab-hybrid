@@ -28,6 +28,7 @@ assert.match(certificate, /distinctQuestionGroups < MIN_QUESTION_BANK_SIZE/, 'ba
 assert.match(certificate, /exam-start:daily:/, 'exam starts must have a rolling daily per-user limit');
 assert.match(certificate, /, 3, 86400\)/, 'daily exam start limit must be enforced for a 24-hour window');
 assert.match(certificate, /JSON\.stringify\(\[/, 'certificate signatures must use unambiguous structured canonicalization');
+assert.match(certificate, /legacyCanonical/, 'previously issued certificate signatures must remain verifiable during canonicalization migration');
 assert.match(certificate, /const name = 'LinuxTerminal learner'/, 'profile-editable names must not be represented as verified identity');
 assert.match(certificate, /const selected = shuffle\(bank\)/, 'exam question selection should be randomized for every attempt');
 assert.match(certificate, /Curated exam question leaks its answer in the question text/, 'exam generation must reject answer leaks');
