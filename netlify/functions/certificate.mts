@@ -239,6 +239,11 @@ const canonical = (value: Omit<Cert, 'signature' | 'keyId'>, keyId = '') => JSON
   keyId,
 ]);
 
+// Retain verification for certificates issued before JSON canonicalization.
+const legacyCanonical = (value: Omit<Cert, 'signature' | 'keyId'>, keyId = '') => [
+  value.id, value.userId, value.name, value.score, value.total, value.percentage, value.issuedAt, value.version, keyId,
+].join('|');
+
 const publicCert = (value: Cert) => ({
   id: value.id,
   name: value.name,
@@ -496,7 +501,8 @@ async function verify(id: string, request: Request) {
   const secret = SIGNING_KEYS.get(kid);
   if (!secret) return json({ error: 'Certificate signing key is unavailable.' }, 500);
   const expected = keyId ? await sign(canonical(unsigned, kid), secret) : await sign(canonical(unsigned), secret);
-  const valid = constantTimeEqualHex(expected, signature);
+  const legacyExpected = keyId ? await sign(legacyCanonical(unsigned, kid), secret) : await sign(legacyCanonical(unsigned), secret);
+  const valid = constantTimeEqualHex(expected, signature) || constantTimeEqualHex(legacyExpected, signature);
   if (!valid) {
     return json({ error: 'Certificate signature verification failed.' }, 500);
   }
