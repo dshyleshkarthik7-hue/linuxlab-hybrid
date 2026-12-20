@@ -1,4 +1,4 @@
-import { deterministicTutorAnswer } from "./tutor-fallback.js";
+import { deterministicTutorAnswer } from "./tutor-fallback.mjs";
 const ROUTER_QWEN_MODEL = 'Qwen/Qwen3-8B';
 const MODEL = Netlify.env.get('HF_MODEL') || ROUTER_QWEN_MODEL;
 const MODEL_ID_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?::[A-Za-z0-9_.-]+)?$/i;
