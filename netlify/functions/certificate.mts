@@ -22,7 +22,8 @@ async function certificatesCollection() {
 
 const EXAM_VERSION = 'linux-foundations-2.4';
 const QUESTION_COUNT = 30;
-const MIN_QUESTION_BANK_SIZE = 100;
+// The bank has paired concept/scenario prompts. Gate on distinct fact groups, not raw rows.
+const MIN_QUESTION_BANK_SIZE = 50;
 const PASS_PERCENT = 80;
 const ATTEMPT_TTL = 3600;
 const ATTEMPT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -226,7 +227,7 @@ async function sign(value: string, secret = SIGNING_KEYS.get(SIGNING_KEY_ID) || 
   return [...new Uint8Array(signature)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-const canonical = (value: Omit<Cert, 'signature' | 'keyId'>, keyId = '') => [
+const canonical = (value: Omit<Cert, 'signature' | 'keyId'>, keyId = '') => JSON.stringify([
   value.id,
   value.userId,
   value.name,
@@ -236,7 +237,7 @@ const canonical = (value: Omit<Cert, 'signature' | 'keyId'>, keyId = '') => [
   value.issuedAt,
   value.version,
   keyId,
-].join('|');
+]);
 
 const publicCert = (value: Cert) => ({
   id: value.id,
@@ -260,9 +261,13 @@ async function start(user: User, request: Request) {
   if (!(await rateLimit(`linuxterminal:rate:exam-start:user:${safe(String(user.id))}`, 5, 3600))) {
     return json({ error: 'Too many exam starts. Please try again later.' }, 429);
   }
+  if (!(await rateLimit(`linuxterminal:rate:exam-start:daily:${safe(String(user.id))}`, 3, 86400))) {
+    return json({ error: 'Daily assessment start limit reached. Please try again after the 24-hour window.' }, 429);
+  }
 
   const bank = getQuestionBank();
-  if (bank.length < MIN_QUESTION_BANK_SIZE) return json({ error: 'The verified exam question bank is not sufficiently large.' }, 503);
+  const distinctQuestionGroups = new Set(bank.map(question => question.id.replace(/-(concept|scenario)$/, ''))).size;
+  if (distinctQuestionGroups < MIN_QUESTION_BANK_SIZE) return json({ error: 'The verified exam question bank does not contain enough distinct questions.' }, 503);
   const usedQuestionGroups = new Set<string>();
   const selected = shuffle(bank)
     .filter((question) => {
@@ -290,6 +295,7 @@ async function start(user: User, request: Request) {
     version: EXAM_VERSION,
     total: QUESTION_COUNT,
     passPercent: PASS_PERCENT,
+    questionPoolSize: distinctQuestionGroups,
     questions: selected.map(({ a, ...question }) => question),
   });
 }
@@ -391,7 +397,9 @@ async function submit(user: User, body: unknown, request: Request) {
     }
 
     const issuedAt = new Date().toISOString();
-    const name = typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim() ? user.user_metadata.full_name.trim().slice(0, 120) : 'LinuxTerminal learner';
+    // Profile metadata is user-editable and is not proof of legal identity.
+    // Keep the public display name neutral; the signed userId binds issuance to the account.
+    const name = 'LinuxTerminal learner';
     const id = await stableCertificateId(value.attemptId);
     const unsigned: Omit<Cert, 'signature'> = {
       id,
