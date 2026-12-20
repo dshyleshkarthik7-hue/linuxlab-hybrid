@@ -1,10 +1,12 @@
 name: Production smoke monitor
 on:
+  schedule:
+    - cron: '23 * * * *'
   workflow_dispatch:
     inputs:
       expected_deploy_sha:
-        description: 'Exact deployed commit SHA that the live build-info.json must report'
-        required: true
+        description: 'Optional exact deployed commit SHA for post-deployment verification'
+        required: false
         type: string
 permissions:
   contents: read
