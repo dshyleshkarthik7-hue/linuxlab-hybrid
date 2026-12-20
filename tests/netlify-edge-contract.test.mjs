@@ -11,7 +11,7 @@ const questionValidation = tutor.indexOf("if (!question) return json({ error: 'Q
 const rateLimitCall = tutor.indexOf('const limit = await durableLimit');
 assert.ok(questionValidation >= 0 && rateLimitCall > questionValidation, 'Tutor must validate the question before consuming rate-limit quota');
 const routerModel = 'Qwen/Qwen3-8B';
-assert.ok(tutor.includes(`const ROUTER_QWEN_MODEL = '${routerModel}'`), 'Tutor must pin the supported Hugging Face router model ID');
+assert.ok(tutor.includes(`const ROUTER_QWEN_MODEL = '${routerModel}'`), 'Tutor must retain the documented default Hugging Face router model ID');
 assert.ok(certificate.includes(`const ROUTER_QWEN_MODEL = '${routerModel}'`), 'Certificate feedback must use the same supported Hugging Face router model ID');
 assert.match(tutor, /isValidTutorModelId\\(MODEL\\)/, 'Tutor must validate configurable router model IDs');
 assert.match(certificate, /return json\(\{ error: 'AI study feedback is temporarily unavailable\./, 'Certificate feedback provider errors must fail closed');
