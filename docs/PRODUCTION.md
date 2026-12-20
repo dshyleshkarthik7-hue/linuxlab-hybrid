@@ -52,7 +52,7 @@ Certificate records currently use a five-year MongoDB TTL index. This is an expl
 
 ## Production smoke test
 
-Production smoke is deliberately manual-only during remediation. Do not enable it in routine CI or add a schedule. At the final release gate, manually run the Production smoke monitor and supply the exact deployed commit SHA as `expected_deploy_sha`.
+The hourly production smoke monitor checks live application and ISO-worker behavior, including security headers, hostile-origin rejection, and artifact-integrity probes. Scheduled runs intentionally omit an expected commit SHA because the workflow checkout is not proof of what is currently deployed. For a post-deployment provenance check, manually dispatch the workflow and supply the exact deployed SHA as `expected_deploy_sha`.
 
 Before release, run:
 
@@ -107,7 +107,6 @@ The browser emulator's lifecycle/resource controls are defense-in-depth and are 
 ## UI scope
 
 The production authentication page has been polished for accessibility, responsive layout, focus states, clear Tutor benefits, and account status. The existing beginner homepage is intentionally not modified.
-
 
 ## Certificate model boundary
 
