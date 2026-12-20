@@ -150,3 +150,21 @@ Updated checklist:
 | Production Worker routing/deployment | Not changed |
 
 Phase 2 remains open due to the daily authorization/session work, full artifact transfer/boot tests, and remaining artifact fallback validation. Do not claim that Developer Alpine's entire delivery path is fully production-ready based solely on the manifest endpoint.
+
+## Durable Object quota cost and implementation constraint (checked 2026-12-20)
+
+Cloudflare's current documentation confirms SQLite-backed Durable Objects provide transactional, strongly consistent, serializable storage and are the appropriate primitive for an atomic per-user daily launch quota. A per-user object (derived from a server-verified identity subject) avoids a global singleton bottleneck. The existing Rate Limiting binding is explicitly not a strict globally coordinated counter and must remain a separate abuse-control layer.
+
+Cost must be checked before enabling this in production: Cloudflare's current published pricing lists SQLite Durable Object storage and compute separately. On Workers Free, the published included SQLite limits are 5 million rows read/day, 100,000 rows written/day, and 5 GB total stored data; paid-plan overages may incur charges. The account's actual plan and spending controls were not verified in this task. Therefore do not create/enable a production namespace or deploy a quota implementation until the account owner confirms acceptable cost limits. This respects the instruction to avoid unnecessary paid infrastructure.
+
+Implementation contract for the next PR:
+- Verify the Netlify Identity JWT cryptographically in the Worker against the configured issuer, audience, expiry, and current signing keys; do not trust decoded payloads or user IDs supplied by clients.
+- Hash the verified immutable identity subject before using it as the Durable Object name.
+- Use one SQLite-backed Durable Object per subject with an atomic transaction to reserve a daily launch slot and persist an idempotency key.
+- Return a short-lived opaque, signed or MAC-protected download session bound to subject, artifact version, expiry, and daily reservation.
+- Validate that session on every manifest/chunk request; allow multiple byte-range requests within the session without charging another daily slot.
+- Do not place bearer tokens or session secrets in URLs, cache keys, logs, analytics, or error messages. Ensure shared CDN caching cannot leak authenticated responses between users.
+- Add tests for simultaneous launches, duplicate idempotency keys, UTC day rollover, expiry, artifact-version mismatch, revoked/invalid identity, malformed ranges, and Worker/Durable Object outage.
+- Keep production routes unchanged until preview tests pass and the full image transfer/boot is verified.
+
+No Durable Object namespace, JWT secret, issuer/audience setting, or production deployment was created or changed during this audit.
