@@ -4,7 +4,7 @@ This pipeline creates **research drafts only**. It does not publish lessons or c
 
 ## Providers and zero-cost guardrails
 
-The authoring adapter supports Google Gemini and OpenRouter free-tier routes. It rejects Gemini models outside its explicit allowlist and OpenRouter model IDs that are not explicitly free. Hugging Face routing is disabled unless both `AI_ALLOW_HF_ROUTER=1` and `HF_ROUTER_BILLING_DISABLED=1` are set; do not enable it unless billing is actually disabled and verified in the provider account.
+The authoring adapter defaults to Google Gemini first for generator, verifier, and final-editor stages, then uses explicitly free OpenRouter routes as fallback in `auto` mode. It rejects Gemini models outside its explicit allowlist and OpenRouter model IDs that are not explicitly free. The workflow's `provider=gemini` and `provider=openrouter` options pin all three stages to that provider; `provider=auto` requires `GEMINI_API_KEY` and treats `OPENROUTER_API_KEY` as optional fallback. Hugging Face routing is disabled unless both `AI_ALLOW_HF_ROUTER=1` and `HF_ROUTER_BILLING_DISABLED=1` are set; do not enable it unless billing is actually disabled and verified in the provider account.
 
 Configure provider secrets in the local shell or deployment secret store; never commit them:
 
