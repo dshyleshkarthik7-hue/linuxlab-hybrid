@@ -26,8 +26,8 @@ assert.equal(await exists('public/linux-ls-command/index.html'), false, 'stale o
 assert.equal(await exists('public/robots.txt'), true, 'public/robots.txt is required by the production contract');
 assert.equal(await exists('public/sitemap.xml'), true, 'public/sitemap.xml is required by the production contract');
 assert.equal(await exists('scripts/generate-netlify-headers.mjs'), true, 'security headers must have a canonical build-time generator');
-// Linux 4 ISO is served by Netlify Edge (/api/linux4-iso); Alpine images stay on Cloudflare.
-assert.equal(await exists('netlify/edge-functions/linux4-iso.ts'), true, 'Linux 4 must be served by Netlify Edge primary path');
+// All ISO images, including Linux 4, use the existing Cloudflare Worker; no Netlify runtime is needed for ISO delivery.
+assert.equal(await exists('cloudflare/iso-worker.ts'), true, 'Cloudflare ISO Worker must be present as the canonical delivery path');
 assert.equal(await exists('netlify/edge-functions/v86-firmware.ts'), false, 'firmware delivery must not duplicate the canonical static assets');
 
 const publicEntries = await readdir(join(root, 'public'), { withFileTypes: true });

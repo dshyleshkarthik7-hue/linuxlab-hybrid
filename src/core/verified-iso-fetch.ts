@@ -12,14 +12,12 @@ const RANGE_CHUNK_BYTES = 32 * 1024 * 1024;
 const LINUX4_RANGE_CHUNK_BYTES = 4 * 1024 * 1024;
 const RANGE_CONCURRENCY = 4;
 const TRUSTED_HF_PREFIX = 'https://huggingface.co/buckets/shyleshkarthikd/alpine-iso-bucket/resolve/';
-const NETLIFY_LINUX4_PATH = '/api/linux4-iso';
 
 export function artifactForIsoUrl(rawUrl: string): PinnedArtifact {
   const url = new URL(rawUrl, window.location.origin);
   const artifacts = [LINUX4_ARTIFACT, ALPINE_ARTIFACT, DEVELOPER_ALPINE_ARTIFACT];
   const direct = artifacts.find((a) => new URL(a.url, window.location.origin).toString() === url.toString());
   if (direct) return direct;
-  if (url.pathname === NETLIFY_LINUX4_PATH || url.pathname === '/api/linux4-iso/') return LINUX4_ARTIFACT;
   if (url.origin === TRUSTED_ISO_ORIGIN && url.pathname === '/') {
     const image = url.searchParams.get('image');
     if (image === 'virt') return ALPINE_ARTIFACT;
@@ -41,7 +39,7 @@ function requestSignal(parent: AbortSignal | undefined, timeoutMs: number): Abor
 }
 
 function isChunkedProxy(url: URL): boolean {
-  return url.origin === TRUSTED_ISO_ORIGIN || url.pathname === NETLIFY_LINUX4_PATH;
+  return url.origin === TRUSTED_ISO_ORIGIN;
 }
 
 async function fetchRange(url: string, start: number, end: number, artifact: PinnedArtifact, signal: AbortSignal): Promise<ArrayBuffer> {
@@ -125,11 +123,7 @@ async function fetchIsoResumable(url: string, artifact: PinnedArtifact, signal: 
 
 function primaryCandidates(artifact: PinnedArtifact, image: string): string[] {
   if (artifact.filename === 'linux4.iso') {
-    return [
-      new URL(NETLIFY_LINUX4_PATH, window.location.origin).toString(),
-      'https://linuxterminal.me/api/linux4-iso',
-      `${TRUSTED_ISO_ORIGIN}/?image=linux4`,
-    ];
+    return [`${TRUSTED_ISO_ORIGIN}/?image=linux4`];
   }
   return [`${TRUSTED_ISO_ORIGIN}/?image=${image}`];
 }

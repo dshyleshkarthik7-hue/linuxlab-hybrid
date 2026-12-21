@@ -11,7 +11,7 @@ type Linux4RuntimeConfig = { profile: 'linux4'; memoryBytes: number; vgaMemoryBy
 declare global { interface Window { V86?: new (options: Record<string, unknown>) => V86; __linux4VmConfig?: Linux4RuntimeConfig; } }
 
 const POLICY = VM_RESOURCE_POLICIES.linux4;
-const ISO_URL = '/api/linux4-iso';
+const ISO_URL = `${TRUSTED_ISO_ORIGIN}/?image=linux4`;
 
 function firmwareUrl(filename: 'seabios.bin' | 'vgabios.bin'): string {
   const endpoint = new URL('/', TRUSTED_ISO_ORIGIN);
