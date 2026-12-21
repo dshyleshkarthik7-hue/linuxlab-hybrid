@@ -4,11 +4,11 @@
 
 Every command, tutorial, and structured-curriculum draft passes through three separate model calls. Each role has independent provider/model settings, and the resolved model is recorded in `model.stages` metadata.
 
-1. **Generator — Arcee Trinity Large Preview (`arcee-ai/trinity-large-preview:free`) via OpenRouter.** Creates the complete first draft. This is the strongest configured free-tier candidate in this pipeline, not a claim that it is the strongest AI model overall.
-2. **Verifier/repairer — Arcee Trinity Mini (`arcee-ai/trinity-mini:free`) via OpenRouter.** Reviews the first draft for major factual mistakes, missing fields, unsafe commands, portability issues, unsupported claims, and broken exercises, then returns a corrected complete JSON object.
-3. **Final editor — Gemini 3.1 Flash-Lite via Google's free tier.** Reviews both earlier versions, fixes remaining contradictions, completeness, clarity, and schema issues, and returns the final object. It cannot certify source URLs or command execution.
+1. **Generator — Gemini (`gemini-3.5-flash-lite`) via Google's free tier by default.** Creates the complete first draft. The adapter also allowlists `gemini-3.1-flash-lite`; model IDs outside the allowlist are rejected. If `provider=auto` and Gemini is unavailable or exhausted, the pipeline can fall back to explicitly free OpenRouter models.
+2. **Verifier/repairer — Gemini by default.** Reviews the first draft for factual mistakes, missing fields, unsafe commands, portability issues, unsupported claims, and broken exercises, then returns a corrected complete JSON object. In automatic mode it may fall back to explicitly free OpenRouter candidates.
+3. **Final editor — Gemini by default.** Reviews both earlier versions, fixes remaining contradictions, completeness, clarity, and schema issues, and returns the final object. It cannot certify source URLs or command execution.
 
-All three stages must succeed and the final schema validator must pass. A failed stage, invalid JSON, or exhausted free quota stops that item; the factory never skips a quality stage or intentionally falls back to a paid model. The actual provider/model used at every stage is saved for auditability.
+All three stages must succeed and the final schema validator must pass. A failed stage, invalid JSON, or exhausted free quota stops that item; the factory never skips a quality stage or intentionally falls back to a paid model. The actual provider/model used at every stage is saved for auditability. Provider order is configurable per stage; the repository default and workflow `provider=auto` both prefer Gemini first.
 
 ## Free access and limits
 
@@ -32,7 +32,7 @@ OpenRouter model overrides must be `openrouter/free` or end in `:free`; Gemini o
 ## Pilot before bulk generation
 
 1. In Actions, run **Curriculum Factory** with `target=pilot`, `provider=auto`. It generates five command drafts and two tutorial drafts in an isolated artifact folder, with the model for each stage stored in every draft.
-2. If quotas allow, compare the same sample with `provider=openrouter` and `provider=gemini`. Compare reviewed output and stage provenance, not model self-assessments.
+2. If quotas allow, compare the same sample with `provider=openrouter` and `provider=gemini`. `auto` is Gemini-first with OpenRouter free-only fallback; `gemini` and `openrouter` pin the selected provider for all three stages. Compare reviewed output and stage provenance, not model self-assessments.
 3. Validate 20 command lessons and five tutorials. Include common commands, text/process tools, GNU-vs-BusyBox behavior, shell edge cases, and potentially destructive commands (safe examples only).
 4. Have two reviewers independently score each item 0–2 across factual correctness, specificity, syntax/portability, safe examples, correct exercises, and verified sources. Maximum 12.
 5. Proceed only if mean score is at least 10/12, critical factual/safety errors are zero, at least 90% of executable examples pass in a disposable Linux harness, no duplicate/template failures remain, and sampled source claims are checked.
