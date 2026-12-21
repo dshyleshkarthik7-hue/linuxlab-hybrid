@@ -266,3 +266,19 @@ The Workers Free confirmation clears the plan-confirmation item. It does not sup
 - Daily per-user quota remains unimplemented: the Worker has no identity verification contract and no Durable Object namespace. Do not use an IP address, client-supplied user ID, or unverified JWT payload as an identity substitute.
 - The existing 120 requests / 60 seconds IP limiter remains unchanged. It is request-level protection, not a daily user quota.
 - No paid resource, Durable Object namespace, D1 database, Cloudflare production deployment, or Netlify build/deploy was created or run.
+
+
+## Identity integration boundary — confirmed from repository source
+
+The existing Tutor authentication path in `netlify/edge-functions/tutor.ts` does not expose a reusable public JWT verification contract. It forwards the Bearer token (or cookie) to the same site's `/.netlify/identity/user` endpoint and accepts the returned user `id`. The browser obtains the JWT from the Netlify Identity client.
+
+That is a server-side identity-provider introspection flow, not a documented Worker-verifiable JWT/JWKS contract. Reusing it from the ISO Worker would introduce a Netlify dependency into the Cloudflare-only delivery/quota path, which is outside the owner's no-Netlify constraint. No issuer, audience, signing algorithm, public JWKS URL, or independently verifiable signing-key configuration was found in the repository or current Worker settings.
+
+Therefore:
+- Do not decode the JWT payload without signature verification.
+- Do not trust a browser-supplied user ID.
+- Do not call the Netlify Identity endpoint from the ISO Worker.
+- Do not store daily quota counters against IP addresses as a substitute for account identity.
+- Daily per-user quota remains a deliberate security gate until a no-Netlify identity provider/verification contract is supplied and its key lifecycle is confirmed.
+
+The existing Worker remains protected by the separate 120 requests / 60 seconds IP limiter. This does not implement the requested daily account quota.
