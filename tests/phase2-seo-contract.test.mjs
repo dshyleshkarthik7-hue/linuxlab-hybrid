@@ -18,6 +18,9 @@ const homepageDescription = homepage.match(/<meta name="description" content="([
 assert.ok(homepageTitle.length >= 45 && homepageTitle.length <= 65, 'homepage title should stay within a concise search-result length');
 assert.ok(homepageDescription.length >= 120 && homepageDescription.length <= 160, 'homepage description should stay within a concise search-result length');
 assert.match(homepageDescription, /free.*online terminal/i, 'homepage description must clearly describe the free online Linux terminal');
+assert.match(homepage, /<meta property="og:description" content="Learn Linux free with an online terminal, beginner lessons, command guides, quizzes and challenges, plus temporary real Alpine Linux practice\."/, 'Open Graph description must align with the canonical homepage description');
+assert.match(homepage, /<meta name="twitter:description" content="Learn Linux free with an online terminal, beginner lessons, command guides, quizzes and challenges, plus temporary real Alpine Linux practice\."/, 'Twitter description must align with the canonical homepage description');
+
 assert.match(homepage, /"@type":"Course"/, 'homepage must describe the learning course');
 assert.match(homepage, /"@type":"FAQPage"/, 'homepage must expose concise, visible-product FAQ structured data');
 assert.match(homepage, /id="linux-learning-faq"/, 'FAQ content described by structured data must also be visible to visitors');
