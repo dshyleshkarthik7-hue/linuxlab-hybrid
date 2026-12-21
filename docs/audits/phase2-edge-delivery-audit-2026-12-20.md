@@ -212,3 +212,22 @@ Before writing the enforcement code, the owner must supply/confirm a verifier co
 - Netlify builds/deploys/Agent Runner: none.
 
 **Phase 2 remains open.** The free-tier design is now selected, but implementing daily enforcement without a verifiable identity would create a false security boundary. No paid service or production resource has been created.
+
+
+## Live Cloudflare account binding inventory (read-only, 2026-12-21)
+
+A read-only Cloudflare API inspection was performed for the account that contains `linuxterminal-iso`:
+
+- D1 database list: **0 databases**.
+- Durable Object namespace list: **0 namespaces**.
+- Production Worker script settings: only the existing `ISO_RATE_LIMITER` binding (120 requests / 60 seconds); no D1, Durable Object, service, or other authorization binding.
+- Production Worker secret-name list: **empty**. No Worker secret is currently configured for a JWT signing key, shared verifier key, issuer, or audience. (The API does not reveal secret values; an empty name list is the relevant evidence.)
+- Worker settings report `usage_model: standard`; this is not sufficient by itself to prove the account's billing plan or enforce a no-charge ceiling. The account plan and remaining daily quota must be confirmed in the Cloudflare dashboard before any new stateful resource is created.
+
+This confirms that neither a pre-existing D1 database nor Durable Object namespace can be reused for free-tier quota enforcement. No resources were created. No Worker configuration was modified.
+
+### Safe next step
+
+Do not create a namespace or bind a new service until the account owner confirms Workers Free in the dashboard and supplies a non-secret verifier contract. Never paste the JWT signing secret into GitHub, chat, issue comments, or source files. If the existing Netlify Identity issuer is retained, its token verification method must be independently established (algorithm, issuer, audience, immutable subject, expiry, and key rotation); the Cloudflare Worker must then receive the required verifier secret as a Cloudflare Worker secret through the owner's secure dashboard/CLI workflow. If no supported local-verification contract exists, use a separately approved free identity provider or keep the per-user daily quota disabled rather than implementing spoofable identity.
+
+**No implementation was deployed or activated.** The missing identity proof and absence of pre-provisioned free stateful storage are verified blockers, not merely uninspected assumptions.
