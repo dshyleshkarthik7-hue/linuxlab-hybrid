@@ -22,7 +22,7 @@ assert.match(certificate, /certificate_revocations_certificateId_unique|revocati
 
 assert.equal(existsSync('cloudflare/iso-worker.ts'), true, 'Cloudflare Worker provides the canonical Linux 4 range endpoint');
 assert.equal(existsSync('netlify/edge-functions/v86-firmware.ts'), false, 'firmware is served by the existing Cloudflare ISO Worker route');
-assert.match(config, /linux4-iso/, 'netlify.toml must register the linux4-iso edge function');
+assert.doesNotMatch(config, /linux4-iso/, 'Netlify must not register a Linux 4 ISO edge route; Cloudflare is canonical');
 assert.doesNotMatch(config, /v86-firmware/, 'firmware API routes must remain removed; static Netlify assets are used');
 const linux4Entry = await readFile(new URL('../src/main-linux4.ts', import.meta.url), 'utf8');
 const v86Entry = await readFile(new URL('../src/main-v86.ts', import.meta.url), 'utf8');
