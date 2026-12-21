@@ -248,3 +248,21 @@ Date: 2026-12-21
 The source and contract updates are committed to the Phase 2 branch, but a green CI run and real HTTP range/boot checks have not yet been observed after these changes. The legacy Netlify Edge source and route configuration may remain in the repository; they are no longer selected by the Linux 4 application primary path. They have not been deleted because other project references and rollback implications have not been fully audited.
 
 The Workers Free confirmation clears the plan-confirmation item. It does not supply an identity verifier contract, and the account has no existing Durable Object namespace or D1 database. Per-user daily launch enforcement therefore remains safely unimplemented until token verification can be established without accepting spoofable client identity. No quota resource has been created.
+
+
+## Netlify ISO route retirement follow-up
+
+- Removed the `/api/linux4-iso` edge-function mapping from `netlify.toml`.
+- Removed the obsolete `netlify/edge-functions/linux4-iso.ts` implementation.
+- Updated the Netlify/Cloudflare contract test to assert that no Linux 4 ISO edge route is registered in Netlify.
+- The Linux 4 browser entry and verified fetcher now select the existing Cloudflare Worker as the canonical primary delivery path.
+- The legacy Netlify function is removed from this branch; this does not deploy or modify any hosting account.
+
+## Verification status (2026-12-21)
+
+- GitHub contents API confirms the manifest, Linux 4 entry point, verified fetcher, Netlify route config, deleted edge handler, and contract test changes are present on `phase2/edge-delivery-hardening`.
+- No GitHub Actions run is associated with the latest branch commit yet. Tests are therefore **not confirmed passing**.
+- No live post-change Cloudflare range request or Linux 4 VM boot was performed.
+- Daily per-user quota remains unimplemented: the Worker has no identity verification contract and no Durable Object namespace. Do not use an IP address, client-supplied user ID, or unverified JWT payload as an identity substitute.
+- The existing 120 requests / 60 seconds IP limiter remains unchanged. It is request-level protection, not a daily user quota.
+- No paid resource, Durable Object namespace, D1 database, Cloudflare production deployment, or Netlify build/deploy was created or run.
