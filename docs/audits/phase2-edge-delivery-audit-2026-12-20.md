@@ -231,3 +231,20 @@ This confirms that neither a pre-existing D1 database nor Durable Object namespa
 Do not create a namespace or bind a new service until the account owner confirms Workers Free in the dashboard and supplies a non-secret verifier contract. Never paste the JWT signing secret into GitHub, chat, issue comments, or source files. If the existing Netlify Identity issuer is retained, its token verification method must be independently established (algorithm, issuer, audience, immutable subject, expiry, and key rotation); the Cloudflare Worker must then receive the required verifier secret as a Cloudflare Worker secret through the owner's secure dashboard/CLI workflow. If no supported local-verification contract exists, use a separately approved free identity provider or keep the per-user daily quota disabled rather than implementing spoofable identity.
 
 **No implementation was deployed or activated.** The missing identity proof and absence of pre-provisioned free stateful storage are verified blockers, not merely uninspected assumptions.
+
+
+## Follow-up implementation — Linux 4 moved off Netlify
+
+Date: 2026-12-21
+
+- Updated `artifacts/manifest.json`: Linux 4 primary URL now uses the existing `linuxterminal-iso` Cloudflare Worker with `image=linux4`.
+- Updated `src/main-linux4.ts`: the Linux 4 VM fetches the pinned image through `TRUSTED_ISO_ORIGIN`.
+- Updated `src/core/verified-iso-fetch.ts`: removed the Netlify Linux 4 special-case path and Netlify/site-origin fallback from the primary candidate list. Linux 4 now uses the same Cloudflare chunk proxy as the other ISO artifacts; pinned GitHub Release and Hugging Face fallback URLs remain in the Worker manifest.
+- Updated repository contract tests to expect Cloudflare as the canonical Linux 4 ISO delivery path, rather than requiring the Netlify Edge function for Linux 4.
+- No Netlify build, deploy, Agent Runner, or Netlify account operation was performed. No Cloudflare production setting or Worker deployment was changed.
+
+### Verification still required
+
+The source and contract updates are committed to the Phase 2 branch, but a green CI run and real HTTP range/boot checks have not yet been observed after these changes. The legacy Netlify Edge source and route configuration may remain in the repository; they are no longer selected by the Linux 4 application primary path. They have not been deleted because other project references and rollback implications have not been fully audited.
+
+The Workers Free confirmation clears the plan-confirmation item. It does not supply an identity verifier contract, and the account has no existing Durable Object namespace or D1 database. Per-user daily launch enforcement therefore remains safely unimplemented until token verification can be established without accepting spoofable client identity. No quota resource has been created.
