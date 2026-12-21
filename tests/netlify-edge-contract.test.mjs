@@ -20,7 +20,7 @@ assert.match(tutor, /return fallback\(\)/, 'Tutor provider failures must return 
 assert.match(certificate, /return json\(\{ error: 'AI study feedback is temporarily unavailable\./, 'Certificate feedback provider errors must fail closed');
 assert.match(certificate, /certificate_revocations_certificateId_unique|revocationIndexPromise/, 'Certificate revocation must use durable indexed storage');
 
-assert.equal(existsSync('netlify/edge-functions/linux4-iso.ts'), true, 'Linux 4 retains its Netlify Edge range endpoint');
+assert.equal(existsSync('cloudflare/iso-worker.ts'), true, 'Cloudflare Worker provides the canonical Linux 4 range endpoint');
 assert.equal(existsSync('netlify/edge-functions/v86-firmware.ts'), false, 'firmware is served by the existing Cloudflare ISO Worker route');
 assert.match(config, /linux4-iso/, 'netlify.toml must register the linux4-iso edge function');
 assert.doesNotMatch(config, /v86-firmware/, 'firmware API routes must remain removed; static Netlify assets are used');
@@ -57,19 +57,9 @@ assert.match(cloudflare, /__cors_origin/);
 assert.match(cloudflare, /getFirmware/);
 assert.doesNotMatch(cloudflare, /path = .*v86-firmware/);
 
-const linux4Edge = await readFile(new URL('../netlify/edge-functions/linux4-iso.ts', import.meta.url), 'utf8');
-assert.match(linux4Edge, /linux4/, 'linux4 edge must reference the pinned artifact');
-assert.match(linux4Edge, /chunkStart/, 'linux4 edge must support chunkStart/chunkEnd');
-assert.match(linux4Edge, /x-linuxlab-delivery/, 'linux4 edge must mark Netlify delivery');
-assert.match(linux4Edge, /async function verifyFullArtifact\(bytes: Uint8Array\)/, 'full-file requests must validate the complete artifact');
-assert.match(linux4Edge, /crypto\.subtle\.digest\('SHA-256', digestInput\.buffer\)/, 'full-file responses must verify the pinned digest using a typed-array-safe buffer');
-assert.match(linux4Edge, /const responseStatus = range \? 206 : 200/, 'ordinary full-file requests must return 200 while explicit ranges return 206');
-assert.match(linux4Edge, /if \(range\) headers\.set\('content-range', expectedContentRange\)/, 'Content-Range must only be sent for explicit range requests');
-assert.match(linux4Edge, /const rangeBytes = new Uint8Array\(await response\.arrayBuffer\(\)\)/, 'upstream range bodies must be consumed and checked before being returned');
-assert.match(linux4Edge, /rangeBytes\.byteLength !== length/, 'truncated upstream range bodies must fail before delivery');
-
-assert.match(linux4Entry, /const ISO_URL = '\/api\/linux4-iso'/, 'Linux 4 boot must fetch ISO from Netlify Edge');
-assert.doesNotMatch(linux4Entry, /workers\.dev\/\?image=linux4/, 'Linux 4 must not use the Cloudflare Worker primary URL');
+assert.match(linux4Entry, /const ISO_URL = `\$\{TRUSTED_ISO_ORIGIN\}\/\?image=linux4`/, 'Linux 4 boot must use the Cloudflare ISO Worker');
+assert.doesNotMatch(linux4Entry, /\/api\/linux4-iso/, 'Linux 4 boot must not depend on the Netlify Edge endpoint');
+assert.match(cloudflare, /image === "linux4"/, 'Cloudflare Worker must recognize Linux 4 image requests');
 
 console.log('Netlify/Cloudflare delivery contract passed');
 
